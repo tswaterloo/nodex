@@ -1,6 +1,6 @@
 # NODEX — Nodal Power Grid Congestion, N-1 FTR Pricing, Endogenous Virtuals & Stochastic Bellman BESS Engine
 
-**C++20 Quantitative Power & Storage Trading System** calibrated to a 24-bus, 38-line, 32-generator ERCOT-style 4-zone transmission topology (*West Wind/Solar → North DFW Hub → Houston AI-Datacenter Load Pocket ← South Coast*), complete with Desk Power Greeks, BESS Tolling Structuring, 30-day NYISO empirical validation, and an interactive zero-CDN 5-tab trading cockpit + **Prop Trader Seat Simulator** ([`docs/index.html`](docs/index.html) / [`dashboard/index.html`](dashboard/index.html)).
+**C++20 Quantitative Power & Storage Trading System** calibrated to a 24-bus, 38-line, 32-generator ERCOT-style 4-zone transmission topology (*West Wind/Solar → North DFW Hub → Houston AI-Datacenter Load Pocket ← South Coast*), complete with Desk Power Greeks, BESS Tolling Structuring, live Summer 2026 (`1,488h`) NYISO empirical validation, and an interactive zero-CDN 5-tab trading cockpit + **Prop Trader Seat Simulator** ([`docs/index.html`](docs/index.html) / [`dashboard/index.html`](dashboard/index.html)).
 
 > **Live GitHub Pages Ready:** Enable **Settings → Pages → Deploy from branch (`main`) → `/docs`** on GitHub to host the live interactive 5-tab N-1 Simulator & Prop Trader Seat game directly with zero backend required.
 
@@ -24,10 +24,10 @@ Measured from [`artifacts/latest_results.json`](artifacts/latest_results.json):
 
 | Kernel / Workload | Measured Latency | Throughput | Speedup vs Baseline |
 | :--- | :--- | :--- | :--- |
-| **SCED Uncongested Fast Path** (`cuts=0`, 24 buses) | `4,026 ns` (`4.03 µs`) | `248,414 clears/sec` | — |
-| **SCED N-1 Congested** (`cuts=5`, 24 buses, 38 lines) | `29,181 ns` (`29.18 µs`) | `34,269 clears/sec` | **`288.9x` faster** than Python `SciPy HiGHS` (`8.43 ms`) |
-| **100,000-Scenario N-1 FTR Monte Carlo** (8 threads) | `885.7 ms` | `112,909 scenarios/sec` | Deterministic (`0.0` diff vs 1-thread) |
-| **BESS Stochastic Bellman DP** (`24×4×181×81×5`) | `188.9 ms` | Full daily surface | Re-calibrated weekly online |
+| **SCED Uncongested Fast Path** (`cuts=0`, 24 buses) | `1,848 ns` (`1.85 µs`) | `540,982 clears/sec` | — |
+| **SCED N-1 Congested** (`cuts=5`, 24 buses, 38 lines) | `22,467 ns` (`22.47 µs`) | `44,511 clears/sec` | **`275.2x` faster** than Python `SciPy HiGHS` (`6.18 ms`) |
+| **100,000-Scenario N-1 FTR Monte Carlo** (8 threads) | `935.1 ms` | `106,941 scenarios/sec` | Deterministic (`0.0` diff vs 1-thread) |
+| **BESS Stochastic Bellman DP** (`24×4×181×81×5`) | `121.1 ms` | Full daily surface | Re-calibrated weekly online |
 
 ---
 
@@ -49,7 +49,7 @@ Days `0..59` (`1,440` hours) used strictly for initial warmup; all strategies up
 ### Desk Power Greeks, Duration Structuring & NYISO Empirical Backtest
 - **Power Greeks ([`src/nodex/risk_greeks.py`](src/nodex/risk_greeks.py))**: Gas Marginal Heat-Rate Delta `+$1,749/hr` per `+$1/MMBtu`; Gaussian-smoothed System Load Delta `+$409/hr` per `+100 MW` & positive physical **Load Gamma `+$505.65/hr` per `(+100 MW)²`**; West Wind Basis Vega `+$1,055/hr` per `+10% CF`. Dynamic daily Henry Hub futures regression reduces OOS variance by `0.0%` (`$417.3k` vs `$422.2k`), confirming OOS book variance is driven by discrete N-1 jump risk rather than linear gas drift.
 - **BESS Duration Tolling Structurer ([`src/nodex/strategies/bess_tolling.py`](src/nodex/strategies/bess_tolling.py))**: Fair Bellman break-even toll rises from **`$9.03/kW-mo`** (`1h / 100 MWh`, `$109.8/kWh-yr` marginal) → **`$13.38/kW-mo`** (`2h / 200 MWh`, `$52.9/kWh-yr`) → **`$16.76/kW-mo`** (`4h / 400 MWh`, `$20.6/kWh-yr`), demonstrating diminishing marginal storage duration returns.
-- **NYISO 30-Day (`720h`) Empirical Backtest ([`src/nodex/iso_connector.py`](src/nodex/iso_connector.py))**: Empirical `WEST → N.Y.C.` DA spread `$28.77/MWh`, RT `$31.02/MWh`; causal `Zone J (N.Y.C.)` 50MW BESS earns **`+$37,796`** (`5.25` Sharpe) and `WEST → N.Y.C.` DART earns **`+$14,021`** (`8.59` Sharpe).
+- **Live NYISO Summer 2026 (`2026-07-01..2026-08-31`, `1,488h`) Empirical Validation ([`src/nodex/iso_connector.py`](src/nodex/iso_connector.py))**: Downloaded directly from NYISO MIS monthly ZIP archives. Real-Time congestion into `N.Y.C.` (`+$8.53/MWh`) averaged **2.0x** Day-Ahead (`+$4.27/MWh`), widening `WEST → N.Y.C.` spread from `$11.46/MWh` DA to `$15.68/MWh` RT (`N.Y.C.` DART mean `-$1.47`, std `$76.87`). Causal `Zone J (N.Y.C.)` 50MW BESS earns **`+$72,919.52` (`7.32` Sharpe)**, while naive unconditional trailing-mean `WEST → N.Y.C.` virtuals lose **`-$37,852.15` (`-2.61` Sharpe)** during summer RT spikes—empirically demonstrating why structural weather/SCED conditioning matters.
 
 ---
 
@@ -59,22 +59,22 @@ Days `0..59` (`1,440` hours) used strictly for initial warmup; all strategies up
 - **Resume Bullets & Cold Emails:** [`docs/resume_and_cold_email_kit.md`](docs/resume_and_cold_email_kit.md)
 
 ```bash
-# Build C++20 shared library & run all 12 physics, duality, Bellman, Greek, and zero-leakage tests
+# Build C++20 shared library & run all 13 physics, duality, Bellman, Greek, NYISO, and zero-leakage tests
 make test
 
-# Full pipeline: benchmarks + 180d sim + 120d OOS backtest + NYISO + builds dashboard/ & docs/index.html
+# Full pipeline: benchmarks + 180d sim + 120d OOS backtest + builds dashboard/ & docs/index.html
 make all
 
 # Serve interactive 5-tab cockpit & Prop Trader Seat Simulator locally at http://localhost:8765
 make serve
 
-# Optional: Fetch live multi-day public NYISO OASIS DA/RT CSVs (requires internet)
-make fetch-nyiso START=20260801 END=20260807
+# Fetch live historical NYISO OASIS monthly ZIPs (5-min RT aggregated to hourly) & refresh dashboard
+make fetch-nyiso START=20260701 END=20260831
 ```
 
-### Verification Suite (`tests/`, `12/12 OK`)
+### Verification Suite (`tests/`, `13/13 OK`)
 - [`tests/test_physics_invariants.py`](tests/test_physics_invariants.py): Kirchhoff KCL, slack-bus invariance (`<1e-10`), exact Woodbury N-1 LODFs (`<1e-10`).
 - [`tests/test_sced_duality.py`](tests/test_sced_duality.py): 50 stressed grid states (`<1e-6` LMP parity vs `HiGHS`) + Envelope Theorem finite-difference checks.
 - [`tests/test_bess_bellman.py`](tests/test_bess_bellman.py): Non-negative monotonicity, negative curtailment headroom (`dV/dE < -5 $/MWh` at `-$15/MWh`), physical SoC/reserve bounds, daily Oracle upper bound.
 - [`tests/test_walkforward_no_leakage.py`](tests/test_walkforward_no_leakage.py): Corrupting future Days `80..99` by `10x` yields `0.0` bit-for-bit identical Days `60..79` across all sleeves; `1` vs `8` thread C++20 MC yields `0.0` diff.
-- [`tests/test_risk_and_tolling.py`](tests/test_risk_and_tolling.py): Positive smoothed Load Gamma (`>0`), duration tolling monotonicity (`4h > 2h > 1h`) with diminishing marginal `$/kWh-yr`, and 30d NYISO backtest checks.
+- [`tests/test_risk_and_tolling.py`](tests/test_risk_and_tolling.py): Positive smoothed Load Gamma (`>0`), duration tolling monotonicity (`4h > 2h > 1h`) with diminishing marginal `$/kWh-yr`, and NYISO ZIP 5-minute aggregation + backtest checks.

@@ -77,8 +77,8 @@ General LP solvers allocate dynamic memory and factorize all `(1 + 2L) × (G + N
 ## 4. Desk Power Greeks & Cross-Hedging (`risk_greeks.py`)
 
 Just like an options trader tracks $\Delta, \Gamma, \mathcal{V}$, a power trader manages:
-1. **Natural Gas Heat-Rate Delta (`$/hr per +$1/MMBtu`):** Because marginal Houston peakers have high heat rates (`10–14 MMBtu/MWh`) while West Wind is `0` heat rate, higher Henry Hub gas widens `West -> Houston` spreads. Cross-hedging with Henry Hub futures cuts OOS daily PnL volatility!
-2. **Smoothed Supply-Stack Load Gamma (`> 0`):** Because generation costs convexify sharply from Nuclear (`$6`) → CCGT (`$26`) → Peakers (`$195–$365`) → VOLL (`$5,000`), an unhedged long-congestion + storage book is **structurally long Load Gamma** (loves extreme weather volatility!).
+1. **Natural Gas Heat-Rate Delta (`$/hr per +$1/MMBtu`):** Because marginal Houston peakers have high heat rates (`10–14 MMBtu/MWh`) while West Wind is `0` heat rate, higher Henry Hub gas widens `West -> Houston` spreads. Crucially, dynamic daily Henry Hub regression reduces OOS variance by `0.0%`—proving OOS book variance is jump-dominated (`N-1` outages) rather than smooth linear gas drift!
+2. **Smoothed Supply-Stack Load Gamma (`> 0`):** Because generation costs convexify sharply from Nuclear (`$6`) → CCGT (`$26`) → Peakers (`$195–$365`) → VOLL (`$5,000`), an unhedged long-congestion + storage book is **structurally long Load Gamma** (`+$505.65/hr` per `(+100 MW)²`)!
 3. **N-1 Tie Jump Matrix:** Exact instantaneous `$/hr` P&L impact if any single inter-zonal 345kV line trips.
 
 ---
@@ -86,13 +86,13 @@ Just like an options trader tracks $\Delta, \Gamma, \mathcal{V}$, a power trader
 ## 5. Interview Pitch Scripts (Memorize These)
 
 ### 30-Second Pitch (Coffee Chat / Cold Call)
-> *"Instead of equity pairs or a basic matching engine, I built **Nodex** in C++20 and Python—a full nodal power trading engine modeled on ERCOT. I wrote a zero-allocation lazy-cut dual simplex SCED solver from scratch that clears 24-bus DC-OPF in ~33 microseconds, over 300x faster than SciPy HiGHS, with exact Woodbury N-1 outage sensitivity. On top of that, I built three zero-leakage walk-forward sleeves: Mean-CVaR95 N-1 FTR pricing, endogenous-impact DART virtuals with a capacity decay study, and an ERCOT RTC+B Bellman battery co-optimizer priced net of a $/kW-month tolling lease."*
+> *"Instead of equity pairs or a basic matching engine, I built **Nodex** in C++20 and Python—a full nodal power trading engine modeled on ERCOT and validated on 1,488 hours of live NYISO Summer 2026 prices. I wrote a zero-allocation lazy-cut dual simplex SCED solver from scratch that clears 24-bus DC-OPF in 22.5 microseconds, 275x faster than SciPy HiGHS, with exact Woodbury N-1 outage sensitivity. On top of that, I built three zero-leakage walk-forward sleeves: Mean-CVaR95 N-1 FTR pricing, endogenous-impact DART virtuals with a capacity decay study, and an ERCOT RTC+B Bellman battery co-optimizer priced net of a $/kW-month tolling lease."*
 
 ### 2-Minute Resume Walkthrough (Trading Screen)
-1. **Physics & Engine (25s):** Explain `PTDF` / `LODF` (nodal circuits -> power flow), lazy-cut dual simplex avoiding full `2L` constraints, and `<1e-6` LMP parity verified vs `HiGHS` + Envelope Theorem.
-2. **FTR & Virtuals (40s):** Contrast GreenHat naive historical DA FTR shorts (`-7.50` negative tail skew) vs structural N-1 Monte Carlo Mean-CVaR95 (`+8.02` positive skew). Explain how virtual DEC/INC bids re-clear the Day-Ahead LP simultaneously, causing strategy capacity to peak around `15 MW/signal` and decay negative past `42 MW`.
-3. **BESS Tolling & Power Greeks (40s):** Explain why deterministic forecast LP undervalues storage relative to Markov Bellman DP (`∂V/∂SoC` negative under curtailment + Reg-Up/RRS co-optimization), how subtracting a competitive `$/kW-month` toll turns it into a true convex option trading book, and how cross-hedging Natural Gas Heat-Rate Delta reduces OOS volatility.
-4. **Verification (15s):** Mention zero-leakage invariance tests (corrupting future prices `10x` gives `0.0` change on prior OOS PnL), bit-reproducible multi-threaded C++ MC, and NYISO 30-day empirical validation.
+1. **Physics & Engine (25s):** Explain `PTDF` / `LODF` (nodal circuits -> power flow), lazy-cut dual simplex avoiding full `2L` constraints (`1.85 µs` uncongested, `22.5 µs` congested), and `<1e-6` LMP parity verified vs `HiGHS` + Envelope Theorem.
+2. **FTR & Virtuals (40s):** Contrast GreenHat naive historical DA FTR shorts (`-6.53` negative tail skew) vs structural N-1 Monte Carlo Mean-CVaR95 (`+7.14` positive skew). Explain how virtual DEC/INC bids re-clear the Day-Ahead LP simultaneously, causing strategy capacity to peak around `15 MW/signal` (`+$1.57M`) and decay negative past `42 MW`.
+3. **BESS Tolling & Power Greeks (40s):** Explain why deterministic forecast LP undervalues storage relative to Markov Bellman DP (`∂V/∂SoC` negative under curtailment + Reg-Up/RRS co-optimization), how subtracting a competitive `$/kW-month` toll turns it into a true convex option trading book (`3.12` net Sharpe, `24.2%` win rate), and why linear HH gas hedging gives `0%` variance reduction when tail variance comes from N-1 jumps.
+4. **Verification (15s):** Mention zero-leakage invariance tests (corrupting future prices `10x` gives `0.0` change on prior OOS PnL), bit-reproducible multi-threaded C++ MC, and live 62-day (`1,488h`) NYISO Jul–Aug 2026 empirical validation (`7.32` Zone J BESS Sharpe, while naive trailing-mean virtuals lost `-$37.9k`).
 
 ---
 
@@ -107,5 +107,5 @@ Just like an options trader tracks $\Delta, \Gamma, \mathcal{V}$, a power trader
 - `src/nodex/strategies/dart_virtuals.py` — Causal Ridge signals + sequential portfolio endogenous SCED sizing + FERC guard.
 - `src/nodex/strategies/bess_tolling.py` — Causal pre-interval RTC+B offer curve clearing + `$/kW-month` tolling & 1h/2h/4h duration structurer.
 - `src/nodex/risk_greeks.py` — Gaussian-smoothed Load Delta/Gamma, Gas Heat-Rate Delta + HH cross-hedge, N-1 tie jump matrix.
-- `src/nodex/iso_connector.py` — NYISO OASIS CSV parser, 30d empirical Zone J BESS + `WEST->NYC` DART backtest, live HTTP fetcher.
+- `src/nodex/iso_connector.py` — NYISO OASIS monthly ZIP / daily CSV parser, 5-min to hourly aggregator, Zone J BESS + `WEST->NYC` DART backtester.
 - `src/nodex/export_dashboard.py` — Generates zero-CDN 5-tab `dashboard/index.html` and `docs/index.html` (with live JS Dual Simplex & Prop Trader Seat game).
