@@ -1,5 +1,7 @@
 PYTHON ?= python3
 BUILD_DIR := build
+START ?= 20260701
+END ?= 20260831
 
 .PHONY: all build test bench serve fetch-nyiso clean
 
@@ -19,8 +21,9 @@ all: build test
 serve:
 	$(PYTHON) -m http.server 8765 --directory docs
 
-fetch-nyiso:
-	PYTHONPATH=src $(PYTHON) -m nodex.iso_connector --fetch-range $(START) $(END)
+fetch-nyiso: build
+	PYTHONPATH=src $(PYTHON) -m nodex.iso_connector --fetch-range $(START) $(END) --out-dir artifacts
+	PYTHONPATH=src $(PYTHON) -m nodex.run_pipeline --nyiso-da artifacts/nyiso_live_damlbmp.csv --nyiso-rt artifacts/nyiso_live_rtlbmp.csv --nyiso-label $(START)..$(END)
 
 clean:
 	rm -rf $(BUILD_DIR) artifacts/*.csv

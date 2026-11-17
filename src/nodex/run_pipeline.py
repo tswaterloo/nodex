@@ -31,6 +31,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run Nodex C++20 benchmark + 120d OOS backtest pipeline.")
     parser.add_argument("--live", action="store_true", help="Fetch live public NYISO CSVs (requires network).")
     parser.add_argument("--date", type=str, default="20260815", help="YYYYMMDD for --live NYISO fetch.")
+    parser.add_argument("--nyiso-da", type=Path, default=None, help="Path to pre-fetched NYISO DAM LBMP CSV/ZIP.")
+    parser.add_argument("--nyiso-rt", type=Path, default=None, help="Path to pre-fetched NYISO RT LBMP CSV/ZIP.")
+    parser.add_argument("--nyiso-label", type=str, default="live_nyiso_range", help="Date label for --nyiso-da/rt.")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parents[2]
@@ -54,7 +57,11 @@ def main() -> None:
     bundle = run_full_desk_backtest(grid, hist, oos_start_day=60)
     t_bt = time.perf_counter() - t_bt0
 
-    if args.live:
+    if args.nyiso_da and args.nyiso_rt:
+        nyiso = analyze_nyiso_pair(
+            args.nyiso_da, args.nyiso_rt, source_mode="live_nyiso_http", date_label=args.nyiso_label
+        )
+    elif args.live:
         da_p, rt_p = fetch_live_nyiso_day(args.date, artifacts_dir)
         nyiso = analyze_nyiso_pair(da_p, rt_p, source_mode="live_nyiso_http", date_label=args.date)
     else:

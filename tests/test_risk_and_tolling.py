@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
 import numpy as np
 
 from nodex.iso_connector import analyze_nyiso_pair, ensure_empirical_nyiso_snapshot
@@ -51,6 +53,41 @@ class TestRiskAndTolling(unittest.TestCase):
             summary = analyze_nyiso_pair(da_p, rt_p)
             self.assertEqual(summary.n_intervals, 720)
             self.assertGreater(summary.west_to_nyc_da_spread, 10.0)
+            self.assertGreater(summary.nyc_bess_net_pnl, 0.0)
+
+    def test_nyiso_zip_5min_and_truncated_headers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            da_zip = tmp_dir / "20260701damlbmp_zone_csv.zip"
+            rt_zip = tmp_dir / "20260701realtime_zone_csv.zip"
+            base_dt = datetime(2026, 7, 1)
+
+            with zipfile.ZipFile(da_zip, "w") as zda, zipfile.ZipFile(rt_zip, "w") as zrt:
+                for d in range(10):
+                    day_dt = base_dt + timedelta(days=d)
+                    ds = day_dt.strftime("%Y%m%d")
+                    da_lines = [
+                        "Time Stamp,Name,PTID,LBMP ($/MWHr),Marginal Cost Losses ($/MWH,Marginal Cost Congestion ($/MWH"
+                    ]
+                    rt_lines = [
+                        "Time Stamp,Name,PTID,LBMP ($/MWHr),Marginal Cost Losses ($/MWH,Marginal Cost Congestion ($/MWH"
+                    ]
+                    for hr in range(24):
+                        ts_da = (day_dt + timedelta(hours=hr)).strftime("%m/%d/%Y %H:%M:%S")
+                        p_w = 22.0 + 4.0 * np.sin((hr - 6) * np.pi / 12.0)
+                        p_n = 46.0 + 18.0 * np.exp(-0.5 * ((hr - 17.0) / 2.5) ** 2)
+                        da_lines.append(f"{ts_da},WEST,61752,{p_w:.2f},0.50,1.20")
+                        da_lines.append(f"{ts_da},N.Y.C.,61761,{p_n:.2f},1.20,-15.00")
+                        for sub in (5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60):
+                            ts_rt = (day_dt + timedelta(hours=hr, minutes=sub)).strftime("%m/%d/%Y %H:%M:%S")
+                            rt_lines.append(f"{ts_rt},WEST,61752,{p_w - 1.0:.2f},0.50,1.20")
+                            rt_lines.append(f"{ts_rt},N.Y.C.,61761,{p_n - 2.0:.2f},1.20,-14.00")
+                    zda.writestr(f"{ds}damlbmp_zone.csv", "\n".join(da_lines))
+                    zrt.writestr(f"{ds}realtime_zone.csv", "\n".join(rt_lines))
+
+            summary = analyze_nyiso_pair(da_zip, rt_zip, source_mode="test_zip", date_label="20260701..10")
+            self.assertEqual(summary.n_intervals, 240)
+            self.assertGreater(summary.west_to_nyc_da_spread, 20.0)
             self.assertGreater(summary.nyc_bess_net_pnl, 0.0)
 
 
