@@ -14,6 +14,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       - name: Install build & scientific Python deps
         run: |
           sudo apt-get update && sudo apt-get install -y cmake g++
@@ -22,3 +25,8 @@ jobs:
         run: make test
       - name: Run C++20 Native Benchmark
         run: make bench
+      - name: Smoke Test NYISO Connector & Validate Dashboard Inline JS
+        run: |
+          PYTHONPATH=src python -m nodex.iso_connector --out-dir /tmp/nyiso_ci
+          python -c 'import re, pathlib; html = pathlib.Path("docs/index.html").read_text(); m = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S); pathlib.Path("/tmp/ci_dash.js").write_text(m[-1])'
+          node --check /tmp/ci_dash.js

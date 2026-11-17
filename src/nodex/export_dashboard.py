@@ -383,11 +383,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="card">
         <div class="card-title"><span>Walk-Forward Desk Tearsheet (Net of BESS Tolling Lease)</span></div>
         <div id="tearsheet-table"></div>
+        <div style="margin-top:12px" id="sleeve-corr-table"></div>
       </div>
 
       <div class="card">
-        <div class="card-title"><span>C++20 Speedup &amp; 30-Day NYISO Empirical Backtest</span></div>
+        <div class="card-title"><span id="nyiso-card-title">C++20 Speedup &amp; NYISO Empirical Backtest</span></div>
         <div id="bench-and-nyiso"></div>
+        <div style="margin-top:12px" id="nyiso-zones-table"></div>
       </div>
     </div>
   </section>
@@ -847,11 +849,28 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <text x="${192 + w}" y="${y + 15}" fill="#e2e8f0" font-size="10.5" font-family="ui-monospace, monospace">${fmt$(b.m.total_pnl)} (Sh ${b.m.sharpe})</text>`;
     }).join("")}
   </svg>`;
+  const bessBenchRows = [
+    ["Bellman RTC+B (Net of Toll)", mbn],
+    ["Bellman RTC+B (Gross Asset)", mbg],
+    ["Det. Forecast LP (Net of Toll)", DATA.metrics.bess_det_lp_net],
+    ["Threshold Heuristic (Gross)", DATA.metrics.bess_heuristic],
+    ["Ex-Post Oracle LP (Gross)", DATA.metrics.bess_oracle],
+  ];
   document.getElementById("bess-bench-table").innerHTML = `<table>
-    <thead><tr><th>BESS Duration Structurer</th><th>Fair $/kW-mo</th><th>Annual Gross</th><th>Marginal $/kWh-yr</th></tr></thead>
+    <thead><tr><th>100MW / 200MWh Controller</th><th>120d PnL</th><th>Sharpe</th><th>Win %</th><th>Skew</th></tr></thead>
+    <tbody>${bessBenchRows.map(([lbl, m]) => `<tr>
+      <td>${lbl}</td>
+      <td class="mono ${m.total_pnl >= 0 ? "pos" : "neg"}">${fmt$(m.total_pnl)}</td>
+      <td class="mono">${m.sharpe}</td>
+      <td class="mono">${m.win_rate_pct}%</td>
+      <td class="mono ${m.skewness > 1 ? "pos" : ""}">${m.skewness.toFixed(2)}</td>
+    </tr>`).join("")}</tbody></table>`;
+  document.getElementById("bess-duration-table").innerHTML = `<table>
+    <thead><tr><th>BESS Duration Structurer</th><th>Fair $/kW-mo</th><th>Annual Gross</th><th>Step +$/kW-mo</th><th>Marginal $/kWh-yr</th></tr></thead>
     <tbody>${DATA.bess.duration_tolling_curve.map(d => `<tr>
       <td>${d.duration}</td><td class="mono cy">$${d.fair_toll_kw_month.toFixed(2)}</td>
       <td class="mono">$${d.annual_value_m.toFixed(2)}M</td>
+      <td class="mono">+$${d.marginal_kw_month_step.toFixed(2)}</td>
       <td class="mono ${d.marginal_annual_dollar_per_kwh > 40 ? "pos" : "warn"}">$${d.marginal_annual_dollar_per_kwh.toFixed(1)}/kWh</td>
     </tr>`).join("")}</tbody></table>`;
 
@@ -986,7 +1005,17 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <td class="mono">${m.sharpe}</td><td class="mono">${m.sortino}</td>
       <td class="mono">${fmt$(m.max_drawdown)}</td><td class="mono">${m.win_rate_pct}%</td><td class="mono">${m.profit_factor}</td></tr>`).join("")}</tbody></table>`;
 
+  const corrLabels = ["FTR N-1", "DART Virtuals", "BESS Net Toll"];
+  document.getElementById("sleeve-corr-table").innerHTML = `<table>
+    <thead><tr><th>Daily OOS Sleeve Correlation</th>${corrLabels.map(l => `<th>${l}</th>`).join("")}</tr></thead>
+    <tbody>${DATA.sleeve_corr.map((row, rIdx) => `<tr>
+      <td>${corrLabels[rIdx]}</td>
+      ${row.map((val, cIdx) => `<td class="mono ${rIdx === cIdx ? "cy" : (Math.abs(val) < 0.2 ? "pos" : "")}">${val.toFixed(3)}</td>`).join("")}
+    </tr>`).join("")}</tbody></table>`;
+
   const ny = DATA.nyiso;
+  const nyDays = Math.round(ny.n_intervals / 24);
+  document.getElementById("nyiso-card-title").textContent = `C++20 Speedup & ${nyDays}-Day NYISO Empirical Backtest`;
   document.getElementById("bench-and-nyiso").innerHTML = `<table>
     <thead><tr><th>Engine Benchmark / NYISO Empirical Validation</th><th>Measured Result</th></tr></thead>
     <tbody>
@@ -995,10 +1024,21 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <tr><td>Speedup vs Python SciPy HiGHS LP</td><td class="mono pos">${bmk.speedup_vs_highs.toFixed(1)}x faster</td></tr>
       <tr><td>C++20 100k N-1 FTR MC (${bmk.hw_threads} threads)</td><td class="mono cy">${bmk.ftr_mc_100k_ms.toFixed(1)} ms (${Math.round(bmk.ftr_mc_scenarios_per_sec).toLocaleString()} scens/s)</td></tr>
       <tr><td>C++20 Bellman DP (24&times;4&times;181&times;81&times;5)</td><td class="mono cy">${bmk.bess_bellman_ms.toFixed(1)} ms</td></tr>
-      <tr><td>NYISO 30d Empirical (${ny.n_intervals}h, ${ny.date_label})</td><td class="mono">WEST&rarr;NYC DA $${ny.west_to_nyc_da_spread} | RT $${ny.west_to_nyc_rt_spread}</td></tr>
+      <tr><td>NYISO ${nyDays}d Empirical (${ny.n_intervals}h, ${ny.date_label})</td><td class="mono">WEST&rarr;NYC DA $${ny.west_to_nyc_da_spread} | RT $${ny.west_to_nyc_rt_spread}</td></tr>
       <tr><td>NYISO Zone J (N.Y.C.) 50MW BESS Backtest</td><td class="mono pos">${fmt$(ny.nyc_bess_net_pnl)} (Sharpe ${ny.nyc_bess_sharpe})</td></tr>
       <tr><td>NYISO WEST&rarr;N.Y.C. Causal DART Backtest</td><td class="mono ${ny.west_nyc_dart_pnl >= 0 ? "pos" : "neg"}">${fmt$(ny.west_nyc_dart_pnl)} (Sharpe ${ny.west_nyc_dart_sharpe})</td></tr>
     </tbody></table>`;
+  document.getElementById("nyiso-zones-table").innerHTML = `<table>
+    <thead><tr><th>NYISO Zone</th><th>DA LBMP</th><th>RT LBMP</th><th>DA Cong</th><th>RT Cong</th><th>DART Mean</th><th>DART Std</th></tr></thead>
+    <tbody>${ny.zones.map(z => `<tr>
+      <td class="mono">${z.zone}</td>
+      <td class="mono">$${z.da_mean_lbmp.toFixed(2)}</td>
+      <td class="mono">$${z.rt_mean_lbmp.toFixed(2)}</td>
+      <td class="mono">${fmtDec(z.da_mean_cong)}</td>
+      <td class="mono ${Math.abs(z.rt_mean_cong) > Math.abs(z.da_mean_cong) * 1.4 ? "warn" : ""}">${fmtDec(z.rt_mean_cong)}</td>
+      <td class="mono ${z.dart_mean >= 0 ? "pos" : "neg"}">${fmtDec(z.dart_mean)}</td>
+      <td class="mono">$${z.dart_std.toFixed(2)}</td>
+    </tr>`).join("")}</tbody></table>`;
 
   // ===================== TAB 5: INTERACTIVE PROP TRADER SEAT =====================
   const SCENARIOS = [

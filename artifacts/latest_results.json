@@ -3,19 +3,19 @@
     "hw_threads": 8,
     "uncong_cuts": 0,
     "cong_cuts": 5,
-    "sced_uncongested_ns": 1848.49,
-    "sced_uncongested_clears_per_sec": 540982.2,
-    "sced_n1_congested_ns": 22466.58,
-    "sced_n1_congested_clears_per_sec": 44510.57,
-    "ftr_mc_100k_ms": 935.1,
-    "ftr_mc_scenarios_per_sec": 106940.66,
-    "bess_bellman_ms": 121.12,
-    "highs_n1_congested_ns": 6183020.8,
-    "speedup_vs_highs": 275.2
+    "sced_uncongested_ns": 1202.04,
+    "sced_uncongested_clears_per_sec": 831918.09,
+    "sced_n1_congested_ns": 9434.06,
+    "sced_n1_congested_clears_per_sec": 105998.91,
+    "ftr_mc_100k_ms": 475.26,
+    "ftr_mc_scenarios_per_sec": 210410.26,
+    "bess_bellman_ms": 63.11,
+    "highs_n1_congested_ns": 2312800.4,
+    "speedup_vs_highs": 245.2
   },
   "runtime_sec": {
-    "market_sim_180d": 0.296,
-    "walkforward_120d_all_sleeves": 13.38
+    "market_sim_180d": 0.162,
+    "walkforward_120d_all_sleeves": 10.941
   },
   "grid": {
     "n_buses": 24,
@@ -4851,7 +4851,7 @@
   },
   "ftr": {
     "mc_total_scenarios": 96000,
-    "mc_total_us": 289376.8,
+    "mc_total_us": 226907.7,
     "monthly_records": [
       {
         "auction_day": 60,
@@ -5409,7 +5409,7 @@
     "toll_kw_month": 4.79,
     "oracle_capture_pct": 63.14,
     "as_share_pct": 45.7,
-    "bellman_solve_us": 58383.3,
+    "bellman_solve_us": 74159.8,
     "duration_tolling_curve": [
       {
         "duration": "1h (100MW / 100MWh)",
@@ -10380,8 +10380,8 @@
     "west_to_nyc_rt_spread": 15.68,
     "nyc_dart_mean": -1.47,
     "nyc_dart_std": 76.87,
-    "nyc_bess_net_pnl": 72919.52,
-    "nyc_bess_sharpe": 7.32,
+    "nyc_bess_net_pnl": 72514.92,
+    "nyc_bess_sharpe": 6.36,
     "west_nyc_dart_pnl": -37852.15,
     "west_nyc_dart_sharpe": -2.61
   }

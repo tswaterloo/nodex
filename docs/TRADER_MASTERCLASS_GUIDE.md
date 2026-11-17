@@ -43,9 +43,9 @@ $$\text{LMP}_i = \frac{\partial z^*}{\partial d_i} = \lambda - \sum_{\ell=1}^L (
 - When West export lines bind ($\mu^+ > 0$), serving an extra `1 MW` *at* West (`Bus 0`) relieves export congestion, allowing `1 MW` more of `-21 $/MWh` wind to run instead of burning `+35 $/MWh` gas—so $\text{LMP}_{\text{West}} = -\$17.50/\text{MWh}$!
 - Meanwhile, serving `1 MW` at Houston (`Bus 15`) tightens the congested North-to-Houston 345kV corridor, forcing high-heat-rate Houston peakers online ($\text{LMP}_{\text{Houston}} = +\$150\text{–}\$4,600/\text{MWh}$).
 
-### Why did our C++20 solver beat SciPy `HiGHS` by >300x?
+### Why did our C++20 solver beat SciPy `HiGHS` by ~245x?
 General LP solvers allocate dynamic memory and factorize all `(1 + 2L) × (G + N + 2L)` constraints upfront. In DC-OPF, 85–100% of transmission limits never bind! Our [`cpp/src/sced_simplex.cpp`](../cpp/src/sced_simplex.cpp):
-1. Sorts active generators in merit order (`O(K log K)`): if unconstrained flows satisfy all thermal limits, we finish immediately (`cuts=0`, ~3.6 µs!).
+1. Sorts active generators in merit order (`O(K log K)`): if unconstrained flows satisfy all thermal limits, we finish immediately (`cuts=0`, `~1.20 µs`; congested N-1 takes `~9.43 µs`!).
 2. Otherwise uses a **stack-allocated** (zero `malloc`) **Lazy-Cut Bounded-Variable Dual Simplex**, adding ONLY violated lines one row at a time (`cuts ≈ 2..6`), maintaining dual optimality at every pivot and extracting exact dual LMPs directly from reduced costs $\bar{c}[s_r]$ of cut slacks.
 
 ---
@@ -86,13 +86,13 @@ Just like an options trader tracks $\Delta, \Gamma, \mathcal{V}$, a power trader
 ## 5. Interview Pitch Scripts (Memorize These)
 
 ### 30-Second Pitch (Coffee Chat / Cold Call)
-> *"Instead of equity pairs or a basic matching engine, I built **Nodex** in C++20 and Python—a full nodal power trading engine modeled on ERCOT and validated on 1,488 hours of live NYISO Summer 2026 prices. I wrote a zero-allocation lazy-cut dual simplex SCED solver from scratch that clears 24-bus DC-OPF in 22.5 microseconds, 275x faster than SciPy HiGHS, with exact Woodbury N-1 outage sensitivity. On top of that, I built three zero-leakage walk-forward sleeves: Mean-CVaR95 N-1 FTR pricing, endogenous-impact DART virtuals with a capacity decay study, and an ERCOT RTC+B Bellman battery co-optimizer priced net of a $/kW-month tolling lease."*
+> *"Instead of equity pairs or a basic matching engine, I built **Nodex** in C++20 and Python—a full nodal power trading engine modeled on ERCOT and validated on 1,488 hours of live NYISO Summer 2026 prices. I wrote a zero-allocation lazy-cut dual simplex SCED solver from scratch that clears 24-bus DC-OPF in 9.4 microseconds, 245x faster than SciPy HiGHS, with exact Woodbury N-1 outage sensitivity. On top of that, I built three zero-leakage walk-forward sleeves: Mean-CVaR95 N-1 FTR pricing, endogenous-impact DART virtuals with a capacity decay study, and an ERCOT RTC+B Bellman battery co-optimizer priced net of a $/kW-month tolling lease."*
 
 ### 2-Minute Resume Walkthrough (Trading Screen)
-1. **Physics & Engine (25s):** Explain `PTDF` / `LODF` (nodal circuits -> power flow), lazy-cut dual simplex avoiding full `2L` constraints (`1.85 µs` uncongested, `22.5 µs` congested), and `<1e-6` LMP parity verified vs `HiGHS` + Envelope Theorem.
-2. **FTR & Virtuals (40s):** Contrast GreenHat naive historical DA FTR shorts (`-6.53` negative tail skew) vs structural N-1 Monte Carlo Mean-CVaR95 (`+7.14` positive skew). Explain how virtual DEC/INC bids re-clear the Day-Ahead LP simultaneously, causing strategy capacity to peak around `15 MW/signal` (`+$1.57M`) and decay negative past `42 MW`.
+1. **Physics & Engine (25s):** Explain `PTDF` / `LODF` (nodal circuits -> power flow), lazy-cut dual simplex avoiding full `2L` constraints (`1.20 µs` uncongested, `9.43 µs` congested), and `<1e-6` LMP parity verified vs `HiGHS` + Envelope Theorem.
+2. **FTR & Virtuals (40s):** Contrast GreenHat naive historical DA FTR shorts (`-6.53` negative tail skew) vs structural N-1 Monte Carlo Mean-CVaR95 (`+7.14` positive skew). Explain how virtual DEC/INC bids re-clear the Day-Ahead LP simultaneously, causing strategy capacity to peak around `15 MW/signal` (`+$1.60M`) and decay negative past `42 MW`.
 3. **BESS Tolling & Power Greeks (40s):** Explain why deterministic forecast LP undervalues storage relative to Markov Bellman DP (`∂V/∂SoC` negative under curtailment + Reg-Up/RRS co-optimization), how subtracting a competitive `$/kW-month` toll turns it into a true convex option trading book (`3.12` net Sharpe, `24.2%` win rate), and why linear HH gas hedging gives `0%` variance reduction when tail variance comes from N-1 jumps.
-4. **Verification (15s):** Mention zero-leakage invariance tests (corrupting future prices `10x` gives `0.0` change on prior OOS PnL), bit-reproducible multi-threaded C++ MC, and live 62-day (`1,488h`) NYISO Jul–Aug 2026 empirical validation (`7.32` Zone J BESS Sharpe, while naive trailing-mean virtuals lost `-$37.9k`).
+4. **Verification (15s):** Mention zero-leakage invariance tests (corrupting future prices `10x` gives `0.0` change on prior OOS PnL), bit-reproducible multi-threaded C++ MC, and live 62-day (`1,488h`) NYISO Jul–Aug 2026 empirical validation (`6.36` Zone J BESS Sharpe, while naive trailing-mean virtuals lost `-$37.9k`).
 
 ---
 

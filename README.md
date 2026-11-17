@@ -2,7 +2,7 @@
 
 **C++20 Quantitative Power & Storage Trading System** calibrated to a 24-bus, 38-line, 32-generator ERCOT-style 4-zone transmission topology (*West Wind/Solar → North DFW Hub → Houston AI-Datacenter Load Pocket ← South Coast*), complete with Desk Power Greeks, BESS Tolling Structuring, live Summer 2026 (`1,488h`) NYISO empirical validation, and an interactive zero-CDN 5-tab trading cockpit + **Prop Trader Seat Simulator** ([`docs/index.html`](docs/index.html) / [`dashboard/index.html`](dashboard/index.html)).
 
-> **Live GitHub Pages Ready:** Enable **Settings → Pages → Deploy from branch (`main`) → `/docs`** on GitHub to host the live interactive 5-tab N-1 Simulator & Prop Trader Seat game directly with zero backend required.
+> **Zero-Backend Interactive Cockpit:** Open [`docs/index.html`](docs/index.html) directly in any browser or run `make serve` (`http://localhost:8765`) for the live 5-tab N-1 Simulator & Prop Trader Seat game (also GitHub Pages ready via **Settings → Pages → `main` / `/docs`** on public repos or UW GitHub Student Pro private repos).
 
 ---
 
@@ -13,7 +13,7 @@ Most student quant repos implement equity pairs trading or toy matching engines.
 1. **Nodal Prices Are LP Shadow Duals:** Every 5 minutes, ISOs clear Security-Constrained Economic Dispatch (SCED). Locational Marginal Prices ($\text{LMP}_i$) emerge from the exact Envelope Theorem dual decomposition:
    $$\text{LMP}_i = \lambda - \sum_{\ell=1}^{L} (\mu_\ell^+ - \mu_\ell^-)\,\text{PTDF}'_{\ell, i}$$
 2. **N-1 Contingencies Create Fat Asymmetric Tails (The GreenHat Lesson):** Trailing Day-Ahead FTR averages miss rare heatwave N-1 345kV line trips where Sherman-Morrison-Woodbury Line Outage Distribution Factors ($\text{LODF}_{\ell, k}$) instantaneously overload parallel corridors. Naive historical mean-variance FTR traders lose money with `-6.53` negative skew (`-$27.5k`, Sharpe `-3.67`), while our structural C++20 N-1 Monte Carlo + Rockafellar-Uryasev Mean-CVaR95 LP earns **`+$7.28M`** with **`+7.14` positive skew** (`2.77` Sharpe).
-3. **Endogenous Market Impact & Strategy Capacity Decay:** DART virtual INC/DEC bids directly shift the Day-Ahead SCED clearing equilibrium along shared PTDF corridors. Our sequential portfolio-aware SCED sizer + FERC anti-manipulation guard earns **`+$810.8k` (`+$7.77/MWh`)** net edge, while an OOS capacity sweep exposes exact alpha saturation (**`+$1.57M`** peak at `15 MW/signal` collapsing to **`-$1.71M`** at `42 MW/signal`).
+3. **Endogenous Market Impact & Strategy Capacity Decay:** DART virtual INC/DEC bids directly shift the Day-Ahead SCED clearing equilibrium along shared PTDF corridors. Our sequential portfolio-aware SCED sizer + FERC anti-manipulation guard earns **`+$810.8k` (`+$7.77/MWh`)** net edge, while an OOS capacity sweep exposes exact alpha saturation (**`+$1.60M`** peak at `15 MW/signal` collapsing to **`-$1.71M`** at `42 MW/signal`).
 4. **Net-of-Toll BESS Co-Optimization (ERCOT RTC+B):** Rather than reporting unfinanced gross asset yield, Nodex calibrates a competitive **`$4.79/kW-month`** (`$15,951/day`) market tolling lease strictly on trailing history and executes causal pre-interval RTC+B offer-curve clearing via C++20 Markov Bellman DP (`∂V/∂SoC`), capturing **`63.1%` of Ex-Post Oracle** gross (`$4.34M`, `45.7%` AS reserve share) and **`+$2.43M` Net Tolling Alpha (`3.12` Sharpe, `24.2%` win rate, `+5.33` skew)**.
 
 ---
@@ -24,10 +24,10 @@ Measured from [`artifacts/latest_results.json`](artifacts/latest_results.json):
 
 | Kernel / Workload | Measured Latency | Throughput | Speedup vs Baseline |
 | :--- | :--- | :--- | :--- |
-| **SCED Uncongested Fast Path** (`cuts=0`, 24 buses) | `1,848 ns` (`1.85 µs`) | `540,982 clears/sec` | — |
-| **SCED N-1 Congested** (`cuts=5`, 24 buses, 38 lines) | `22,467 ns` (`22.47 µs`) | `44,511 clears/sec` | **`275.2x` faster** than Python `SciPy HiGHS` (`6.18 ms`) |
-| **100,000-Scenario N-1 FTR Monte Carlo** (8 threads) | `935.1 ms` | `106,941 scenarios/sec` | Deterministic (`0.0` diff vs 1-thread) |
-| **BESS Stochastic Bellman DP** (`24×4×181×81×5`) | `121.1 ms` | Full daily surface | Re-calibrated weekly online |
+| **SCED Uncongested Fast Path** (`cuts=0`, 24 buses) | `1,202 ns` (`1.20 µs`) | `831,918 clears/sec` | — |
+| **SCED N-1 Congested** (`cuts=5`, 24 buses, 38 lines) | `9,434 ns` (`9.43 µs`) | `105,999 clears/sec` | **`245.2x` faster** than Python `SciPy HiGHS` (`2.31 ms`) |
+| **100,000-Scenario N-1 FTR Monte Carlo** (8 threads) | `475.3 ms` | `210,410 scenarios/sec` | Deterministic (`0.0` diff vs 1-thread) |
+| **BESS Stochastic Bellman DP** (`24×4×181×81×5`) | `63.1 ms` | Full daily surface | Re-calibrated weekly online |
 
 ---
 
@@ -49,7 +49,7 @@ Days `0..59` (`1,440` hours) used strictly for initial warmup; all strategies up
 ### Desk Power Greeks, Duration Structuring & NYISO Empirical Backtest
 - **Power Greeks ([`src/nodex/risk_greeks.py`](src/nodex/risk_greeks.py))**: Gas Marginal Heat-Rate Delta `+$1,749/hr` per `+$1/MMBtu`; Gaussian-smoothed System Load Delta `+$409/hr` per `+100 MW` & positive physical **Load Gamma `+$505.65/hr` per `(+100 MW)²`**; West Wind Basis Vega `+$1,055/hr` per `+10% CF`. Dynamic daily Henry Hub futures regression reduces OOS variance by `0.0%` (`$417.3k` vs `$422.2k`), confirming OOS book variance is driven by discrete N-1 jump risk rather than linear gas drift.
 - **BESS Duration Tolling Structurer ([`src/nodex/strategies/bess_tolling.py`](src/nodex/strategies/bess_tolling.py))**: Fair Bellman break-even toll rises from **`$9.03/kW-mo`** (`1h / 100 MWh`, `$109.8/kWh-yr` marginal) → **`$13.38/kW-mo`** (`2h / 200 MWh`, `$52.9/kWh-yr`) → **`$16.76/kW-mo`** (`4h / 400 MWh`, `$20.6/kWh-yr`), demonstrating diminishing marginal storage duration returns.
-- **Live NYISO Summer 2026 (`2026-07-01..2026-08-31`, `1,488h`) Empirical Validation ([`src/nodex/iso_connector.py`](src/nodex/iso_connector.py))**: Downloaded directly from NYISO MIS monthly ZIP archives. Real-Time congestion into `N.Y.C.` (`+$8.53/MWh`) averaged **2.0x** Day-Ahead (`+$4.27/MWh`), widening `WEST → N.Y.C.` spread from `$11.46/MWh` DA to `$15.68/MWh` RT (`N.Y.C.` DART mean `-$1.47`, std `$76.87`). Causal `Zone J (N.Y.C.)` 50MW BESS earns **`+$72,919.52` (`7.32` Sharpe)**, while naive unconditional trailing-mean `WEST → N.Y.C.` virtuals lose **`-$37,852.15` (`-2.61` Sharpe)** during summer RT spikes—empirically demonstrating why structural weather/SCED conditioning matters.
+- **Live NYISO Summer 2026 (`2026-07-01..2026-08-31`, `1,488h`) Empirical Validation ([`src/nodex/iso_connector.py`](src/nodex/iso_connector.py))**: Downloaded directly from NYISO MIS monthly ZIP archives. Real-Time congestion into `N.Y.C.` (`+$8.53/MWh`) averaged **2.0x** Day-Ahead (`+$4.27/MWh`), widening `WEST → N.Y.C.` spread from `$11.46/MWh` DA to `$15.68/MWh` RT (`N.Y.C.` DART mean `-$1.47`, std `$76.87`). Causal `Zone J (N.Y.C.)` 50MW BESS earns **`+$72,514.92` (`6.36` Sharpe)**, while naive unconditional trailing-mean `WEST → N.Y.C.` virtuals lose **`-$37,852.15` (`-2.61` Sharpe)** during summer RT spikes—empirically demonstrating why structural weather/SCED conditioning matters.
 
 ---
 

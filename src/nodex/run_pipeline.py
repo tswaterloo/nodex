@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 from pathlib import Path
 import subprocess
@@ -15,6 +16,24 @@ from nodex.iso_connector import analyze_nyiso_pair, ensure_empirical_nyiso_snaps
 from nodex.market_simulator import simulate_market_history
 from nodex.network import build_ercot_24bus
 from nodex.sced_solver import solve_sced_highs
+
+
+def _infer_nyiso_date_label(csv_path: Path) -> str:
+    try:
+        dates: list[str] = []
+        with csv_path.open("r", encoding="utf-8", errors="replace") as f:
+            reader = csv.reader(f)
+            next(reader, None)
+            for row in reader:
+                if row and len(row[0]) >= 10:
+                    d_tok = row[0][:10].replace("-", "")
+                    if len(d_tok) == 8 and d_tok.isdigit():
+                        dates.append(d_tok)
+        if dates:
+            return f"{min(dates)}..{max(dates)}"
+    except Exception:
+        pass
+    return "20260701..20260831"
 
 
 def _measure_highs_ns(grid) -> float:
@@ -57,6 +76,9 @@ def main() -> None:
     bundle = run_full_desk_backtest(grid, hist, oos_start_day=60)
     t_bt = time.perf_counter() - t_bt0
 
+    cached_live_da = artifacts_dir / "nyiso_live_damlbmp.csv"
+    cached_live_rt = artifacts_dir / "nyiso_live_rtlbmp.csv"
+
     if args.nyiso_da and args.nyiso_rt:
         nyiso = analyze_nyiso_pair(
             args.nyiso_da, args.nyiso_rt, source_mode="live_nyiso_http", date_label=args.nyiso_label
@@ -64,6 +86,11 @@ def main() -> None:
     elif args.live:
         da_p, rt_p = fetch_live_nyiso_day(args.date, artifacts_dir)
         nyiso = analyze_nyiso_pair(da_p, rt_p, source_mode="live_nyiso_http", date_label=args.date)
+    elif cached_live_da.exists() and cached_live_rt.exists():
+        date_lbl = _infer_nyiso_date_label(cached_live_da)
+        nyiso = analyze_nyiso_pair(
+            cached_live_da, cached_live_rt, source_mode="live_nyiso_http", date_label=date_lbl
+        )
     else:
         da_p, rt_p = ensure_empirical_nyiso_snapshot(artifacts_dir)
         nyiso = analyze_nyiso_pair(da_p, rt_p, source_mode="empirical_nyiso_snapshot", date_label="2026-08-01..30")
@@ -191,8 +218,9 @@ def main() -> None:
           f"(Sharpe {bundle.metrics['bess_bellman_net']['sharpe']}, Gross {bundle.bess.oracle_capture_pct:.1f}% Oracle, AS {bundle.bess.bellman_as_share_pct:.1f}%)")
     print(f"Power Greeks                : GasDelta=${bundle.greeks.gas_delta_per_mmbtu:,.0f}/MMBtu, "
           f"LoadGamma=${bundle.greeks.load_gamma_100mw2:,.1f}/(100MW)^2, HH Hedge Vol Red={bundle.greeks.vol_reduction_pct:.1f}%")
-    print(f"NYISO 30d Empirical Backtest: ZoneJ BESS=${nyiso.nyc_bess_net_pnl:,.0f} (Sharpe {nyiso.nyc_bess_sharpe}), "
-          f"WEST->NYC DART=${nyiso.west_nyc_dart_pnl:,.0f}")
+    ny_days = round(nyiso.n_intervals / 24)
+    print(f"NYISO {ny_days}d ({nyiso.n_intervals}h) Backtest  : ZoneJ BESS=${nyiso.nyc_bess_net_pnl:,.0f} "
+          f"(Sharpe {nyiso.nyc_bess_sharpe}), WEST->NYC DART=${nyiso.west_nyc_dart_pnl:,.0f}")
     print(f"Artifacts written           : {results_path}, {dash_path}, {docs_dash_path}")
 
 

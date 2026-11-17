@@ -398,12 +398,11 @@ def _run_nyiso_empirical_backtest(
         for hr in range(24):
             h = h0 + hr
             p_rt = float(nyc_rt[h])
-            p_da = float(nyc_da[h])
-            if p_da <= q_low or p_rt <= q_low:
+            if p_rt <= q_low:
                 chg = min(50.0, (95.0 - e) / eta)
                 e += eta * chg
                 day_bess -= chg * (p_rt + 2.5)
-            elif p_da >= q_high or p_rt >= q_high:
+            elif p_rt >= q_high:
                 dis = min(50.0, eta * (e - 5.0))
                 e -= dis / eta
                 day_bess += dis * (p_rt - 2.5)
