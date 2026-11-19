@@ -20,18 +20,7 @@ endif()
 add_library(nodex_core SHARED
     cpp/src/grid_physics.cpp
     cpp/src/sced_simplex.cpp
-    cpp/src/ftr_monte_carlo.cpp
-    cpp/src/bess_bellman.cpp
     cpp/src/c_api.cpp
 )
 target_include_directories(nodex_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/cpp/include)
 target_compile_options(nodex_core PRIVATE ${NODEX_COMPILE_FLAGS})
-find_package(Threads REQUIRED)
-target_link_libraries(nodex_core PRIVATE Threads::Threads)
-
-add_executable(nodex_bench
-    cpp/src/bench_main.cpp
-)
-target_include_directories(nodex_bench PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/cpp/include)
-target_compile_options(nodex_bench PRIVATE ${NODEX_COMPILE_FLAGS})
-target_link_libraries(nodex_bench PRIVATE nodex_core Threads::Threads)

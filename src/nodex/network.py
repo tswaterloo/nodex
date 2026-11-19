@@ -1,4 +1,4 @@
-"""24-Bus, 38-Line, 32-Generator ERCOT-Calibrated 4-Zone Nodal Grid Specification."""
+"""24-Bus, 38-Line, 32-Generator Synthetic 4-Zone Nodal Grid Specification."""
 
 from __future__ import annotations
 

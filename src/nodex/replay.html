@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#163b37"><title>Nodex | Hudson Valley to New York City</title>
+<style>
+:root{color-scheme:light;--ink:#18332e;--muted:#536660;--rule:#cdd6cf;--bg:#f6f5ee;--green:#22564a;--gold:#a35422}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif}
+header{background:#163b37;color:#fff}.wrap{width:min(100% - 40px,1000px);margin:auto}.brand{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:16px 0;border-bottom:1px solid #54716a}.brand strong{font:700 23px Georgia,serif;letter-spacing:.03em}.brand span,.tag,th{font-size:12px;letter-spacing:.07em;text-transform:uppercase}.brand span{color:#d3e2d8}
+.hero{padding:32px 0 36px}.hero h1{font:normal clamp(32px,5.2vw,64px)/1.06 Georgia,serif;letter-spacing:-.045em;margin:0 0 12px}.hero p{margin:0;color:#dbe6df}
+main{padding-bottom:45px}h2{font:normal 31px/1.2 Georgia,serif;letter-spacing:-.025em;margin:0 0 8px}h3{font-size:18px;margin:0 0 12px}
+select,input,button{font:inherit;color:inherit;padding:9px 12px;border:1px solid #81908a;border-radius:4px;background:#fff}button{cursor:pointer}button:hover{background:#e0e9de}.primary{background:var(--green);color:white;border-color:var(--green)}.primary:hover{background:#143f35}
+input{width:145px}.deskhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:30px 0 16px}.deskhead label{display:flex;align-items:center;gap:10px}.intro,.note{color:var(--muted)}.intro{margin:0}.decision{display:grid;grid-template-columns:1fr 1fr;gap:28px;border-top:1px solid var(--rule);padding:24px 0}.panel{padding:20px;background:#eaf0e7;border-radius:5px}.tag{font-weight:650;color:var(--green)}.bidlabel{display:block;margin:12px 0 8px;font-weight:650}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.note{font-size:14px;margin:8px 0}.history{padding:5px 0}.historyrow{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;margin-top:15px;font-variant-numeric:tabular-nums}.bar{height:9px;background:#dce3d9}.bar i{display:block;height:100%;background:#638a77}.historyrow b{font-size:14px}.result{border-top:2px solid var(--green);padding-top:22px;margin-top:8px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0;gap:14px}.metrics div{border-left:3px solid #9bb5a5;padding-left:12px}.metrics small{display:block;color:var(--muted)}.metrics strong{font:normal clamp(22px,3vw,34px)/1.25 Georgia,serif;font-variant-numeric:tabular-nums}
+figure{margin:22px 0;background:#fff;border:1px solid var(--rule);padding:15px;border-radius:4px}figcaption{font-weight:650}canvas{width:100%;height:200px;display:block}details{padding:15px 0;border-top:1px solid var(--rule)}summary{cursor:pointer;font-weight:650}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:7px 4px;text-align:right;border-bottom:1px solid var(--rule)}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}footer{border-top:1px solid var(--rule);padding:18px 0}a{color:var(--green)}:focus-visible{outline:3px solid #b06424;outline-offset:2px}
+@media(max-width:640px){.wrap{width:calc(100% - 28px)}.hero{padding:24px 0}.decision{grid-template-columns:1fr;gap:18px}.deskhead{align-items:flex-start;flex-wrap:wrap}.metrics{gap:7px}.metrics div{padding-left:6px}.brand span{font-size:10px}}
+@media print{.actions,footer{display:none}header{background:white;color:#163b37}.hero p,.brand span{color:#163b37}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><strong>Nodex</strong><span>NYISO · Transmission congestion contracts</span></div>
+<div class="hero"><h1>Hudson Valley → New York City</h1><p>What would you pay for one megawatt of summer congestion?</p></div></div></header>
+<main class="wrap">
+<div class="deskhead"><div><h2>Spring auction</h2><p class="intro">Round 5 · 1 MW around the clock · May 1 – October 31</p></div>
+<label>Delivery year <select id="year"></select></label></div>
+<section class="decision" aria-label="Pre-auction information">
+<div class="history"><h3>Prior summer payouts</h3><p class="note">Gross day-ahead congestion receipts for the same path. Each bar covers one full delivery season.</p><div id="history"></div></div>
+<form id="form" class="panel"><span class="tag">Your decision</span><label class="bidlabel" for="bid">Maximum bid ($ for the season)</label>
+<input id="bid" type="number" required step="0.01" inputmode="decimal"><p class="note">The starting bid is the mean payout of the three previous summers.</p>
+<div class="actions"><button class="primary" type="submit">Submit bid &amp; reveal</button><button id="pass" type="button">Pass &amp; reveal</button></div></form></section>
+<section class="result" id="result" hidden aria-labelledby="resultTitle">
+<span class="tag" id="resultYear"></span><h2 id="resultTitle" tabindex="-1">Auction result</h2><p id="decisionText"></p>
+<div class="metrics"><div><small>Clearing price</small><strong id="clearing"></strong></div><div><small>Summer receipts</small><strong id="receipt"></strong></div><div><small>Your gross P&amp;L</small><strong id="pnl"></strong></div></div>
+<figure><figcaption>Cumulative congestion receipts for 1 MW</figcaption><canvas id="chart" role="img" aria-label="Cumulative daily receipts and the auction price"></canvas><p class="note">Solid green shows receipts. The dashed line is the auction price.</p></figure>
+<h3>What did a buyer hedge?</h3><p id="hedge"></p><p id="tail"></p>
+<details><summary>Monthly receipts and market record</summary><div class="scroll"><table><thead><tr><th>Delivery month</th><th>Congestion receipts</th></tr></thead><tbody id="months"></tbody></table></div><p id="award"></p><a id="source" href="#">NYISO award report (CSV)</a></details>
+</section>
+<details><summary>Contract, bid and settlement assumptions</summary>
+<p>A buyer collects the day-ahead congestion difference from Hudson Valley (PTID 61758) to NYC (61761). NYISO subtracts its published congestion column in the zonal price formula, so each hourly receipt equals Hudson Valley’s column minus NYC’s. A negative difference costs the holder money.</p>
+<p>A bid strictly above the reported clearing price receives a hypothetical 1 MW at that price. A tie or a pass receives zero. Actual allocation depends on simultaneous feasibility and other bids. The replay excludes fees, funding, collateral and invoice adjustments.</p>
+<p>For a flat 1 MW buyer exposed to the NYC-minus-Hudson Valley price difference, subtracting the TCC receipts leaves marginal losses and published-price rounding. Fees and varying physical load would leave additional exposure.</p>
+</details></main>
+<footer><div class="wrap">Source data · <a href="https://www.nyiso.com/transmission-congestion-contracts-tcc">NYISO auctions</a> · <a href="https://mis.nyiso.com/public/P-2Alist.htm">Day-ahead zonal prices</a></div></footer>
+<script>
+const seasons = __SEASONS__;
+const el = id => document.getElementById(id);
+const money = cents => (cents / 100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+const current = () => seasons.find(s => s.year === Number(el('year').value));
+for (const season of seasons.slice(3).reverse()) el('year').add(new Option(season.year, season.year));
+function reset() {
+  const season = current();
+  const prior = seasons.slice(seasons.indexOf(season)-3, seasons.indexOf(season));
+  const max = Math.max(...prior.map(s => s.receipt));
+  el('result').hidden = true;
+  el('bid').value = (season.limit / 100).toFixed(2);
+  el('history').replaceChildren();
+  for (const s of prior) {
+    const row = document.createElement('div');
+    row.className = 'historyrow';
+    row.innerHTML = '<span>'+s.year+'</span><div class="bar"><i style="width:'+100*s.receipt/max+'%"></i></div><b>'+money(s.receipt)+'</b>';
+    el('history').append(row);
+  }
+}
+function draw() {
+  if (el('result').hidden) return;
+  const s = current(), canvas = el('chart'), ctx = canvas.getContext('2d');
+  const w = canvas.clientWidth, h = canvas.clientHeight, scale = window.devicePixelRatio || 1;
+  canvas.width = Math.round(w*scale); canvas.height = Math.round(h*scale); ctx.scale(scale,scale);
+  let receipts = [0];
+  for (const day of s.daily) receipts.push(receipts.at(-1)+day[1]);
+  const high = Math.max(s.clearing,...receipts), low = Math.min(0,...receipts);
+  const x = i => 48+(w-62)*i/(receipts.length-1), y = v => h-26-(h-52)*(v-low)/(high-low);
+  ctx.font = '12px system-ui'; ctx.fillStyle = '#536660'; ctx.fillText('$0',3,y(0)+4);
+  ctx.fillText('$'+Math.round(high/100).toLocaleString('en-US'),0,y(high)+4);
+  ctx.fillText('May 1',48,h-4); ctx.fillText('Oct 31',w-48,h-4);
+  ctx.strokeStyle = '#a35422'; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(x(0),y(s.clearing));
+  ctx.lineTo(x(receipts.length-1),y(s.clearing)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = '#22564a'; ctx.lineWidth = 2.5; ctx.beginPath();
+  receipts.forEach((v,i) => i ? ctx.lineTo(x(i),y(v)) : ctx.moveTo(x(i),y(v))); ctx.stroke();
+}
+function reveal(pass) {
+  const s = current(), bid = Math.round(el('bid').valueAsNumber*100), filled = !pass && bid > s.clearing;
+  el('result').hidden = false;
+  el('resultYear').textContent = 'Summer '+s.year;
+  el('decisionText').textContent = pass ? 'You passed on this auction.' : filled ?
+    'Your '+money(bid)+' limit would clear at '+money(s.clearing)+' for 1 MW.' :
+    'Your '+money(bid)+' limit leaves you unfilled under the replay rule.';
+  el('clearing').textContent = money(s.clearing); el('receipt').textContent = money(s.receipt);
+  el('pnl').textContent = money(filled ? s.always_buy : 0);
+  el('hedge').textContent = 'A flat 1 MW physical buyer faced '+money(s.basis)+' in total zonal price differences. With the TCC at auction cost, that exposure cost '+money(s.basis-s.receipt+s.clearing)+' over the summer.';
+  el('tail').textContent = 'Average cost on the ten most expensive days was '+money(s.tail_unhedged)+' unhedged and '+money(s.tail_hedged)+' hedged, ranking each book separately and spreading the premium evenly over all 184 days.';
+  const monthly = new Map();
+  for (const [date,cash] of s.daily) {
+    const month = date.slice(0,7); monthly.set(month,(monthly.get(month) || 0)+cash);
+  }
+  el('months').replaceChildren();
+  for (const [month,cash] of monthly) {
+    const row = el('months').insertRow(); row.insertCell().textContent = month; row.insertCell().textContent = money(cash);
+  }
+  el('award').textContent = 'The finalized round, posted '+s.posted+', reports '+s.mw+' MW of buy awards on this path.';
+  el('source').href = 'https://tcc.nyiso.com/tcc/public/view_awards_summary_xls_view.do?display=Y&format=csv&roundVersionId='+s.round_id;
+  draw(); el('resultTitle').focus();
+}
+el('year').addEventListener('change',reset);
+el('form').addEventListener('submit',e => {e.preventDefault();reveal(false);});
+el('pass').addEventListener('click',() => reveal(true));
+window.addEventListener('resize',draw); reset();
+</script></body></html>

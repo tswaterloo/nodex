@@ -4,14 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nodex"
-version = "2.0.0"
-description = "C++20 Nodal Power Grid SCED, N-1 FTR Pricing, Endogenous Virtuals & Stochastic Bellman BESS Engine"
+version = "3.0.0"
+description = "NYISO transmission congestion auction replay and a DC power grid lab"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.24",
     "scipy>=1.10",
-    "scikit-learn>=1.2",
 ]
 
 [tool.setuptools.packages.find]
