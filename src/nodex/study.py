@@ -6,8 +6,9 @@ import csv
 import gzip
 import json
 from itertools import groupby
+from statistics import mean
 
-from nodex.nyiso import DATA, ROOT, ROUND_IDS, cents
+from nodex.nyiso import DATA, ROOT, ROUND_IDS, HOUR_FIELDS, cents
 
 
 def settle_hour(row):
@@ -30,17 +31,44 @@ def bid_result(limit, clearing, receipt):
     return receipt - clearing if limit > clearing else 0
 
 
-def replay(data=DATA):
+def hedge_tail_value(history):
+    """Premium per 1 MW-season that equalizes average cost of the ten worst days.
+
+    Use each of the three completed summers equally, ranking both physical books
+    separately inside each summer. The premium is spread evenly over 184 days.
+    """
+    if len(history) < 3:
+        return None
+    savings = [s["tail_saving_before_premium"] for s in history[-3:]]
+    return round(184 * mean(savings))
+
+
+def read_auctions(data):
+    auctions = {}
     with (data / "auctions.csv").open() as f:
-        auctions = {int(row["year"]): row for row in csv.DictReader(f)}
+        for row in csv.DictReader(f):
+            key = int(row["year"]), int(row["round"])
+            if key in auctions:
+                raise ValueError(f"Duplicate auction {key}")
+            auctions[key] = row
+    return auctions
+
+
+def replay(data=DATA):
+    auctions = read_auctions(data)
     seasons = []
     with gzip.open(data / "hourly.csv.gz", "rt") as f:
         for year, hours in groupby(
             csv.DictReader(f), lambda r: int(r["hour_beginning_ept"][:4])
         ):
-            auction = auctions[year]
+            auction = auctions[year, 5]
+            next_round = auctions[year, 6]
+            if next_round["posted"] <= auction["posted"]:
+                raise ValueError(f"Expected ordered spring publication dates in {year}")
+            tail_value = hedge_tail_value(seasons)
             limit = value_from_history(seasons)
             daily = []
+            hourly_prices = []
             daily_basis = []
             basis = loss = 0
             for day, rows in groupby(hours, lambda r: r["hour_beginning_ept"][:10]):
@@ -48,6 +76,8 @@ def replay(data=DATA):
                 day_basis = 0
                 for row in rows:
                     payment, physical, losses = settle_hour(row)
+                    if limit is not None:
+                        hourly_prices.append([int(row[col]) for col in HOUR_FIELDS[1:]])
                     receipts.append(payment)
                     day_basis += physical
                     basis += physical
@@ -63,7 +93,8 @@ def replay(data=DATA):
             # Allocate the auction premium evenly only for the daily cost comparison.
             residuals = [b - day[1] for b, day in zip(daily_basis, daily)]
             tail_unhedged = sum(sorted(daily_basis)[-10:]) / 10
-            tail_hedged = sum(sorted(residuals)[-10:]) / 10 + clearing / len(daily)
+            residual_tail = mean(sorted(residuals)[-10:])
+            tail_hedged = residual_tail + clearing / len(daily)
             seasons.append(
                 dict(
                     year=year,
@@ -75,7 +106,18 @@ def replay(data=DATA):
                     basis=basis,
                     losses=loss,
                     daily=daily,
+                    hourly_prices=hourly_prices,
                     limit=limit,
+                    daily_basis=daily_basis,
+                    tail_value=tail_value,
+                    tail_saving_before_premium=tail_unhedged - residual_tail,
+                    residual_tail=residual_tail,
+                    round6=dict(
+                        posted=next_round["posted"],
+                        round_id=next_round["round_id"],
+                        mw=int(next_round["buy_awards_mw"]),
+                        clearing=cents(next_round["path_usd"]),
+                    ),
                     tail_unhedged=round(tail_unhedged),
                     tail_hedged=round(tail_hedged),
                     always_buy=receipt - clearing,
@@ -114,6 +156,18 @@ def main():
         f"Buy every auction: ${sum(s['always_buy'] for s in scored) / 100:,.2f}; "
         f"prior-three limit: ${sum(s['rule_pnl'] for s in scored) / 100:,.2f}; pass: $0.00"
     )
+    print("\nWait until round 6 with a fresh 1 MW ticket (same six summers)")
+    print("Year  Prior print $   New clear $   Receipt $   P&L at prior-print limit $")
+    for s in scored:
+        price = s["round6"]["clearing"]
+        pnl = bid_result(s["clearing"], price, s["receipt"])
+        print(
+            f"{s['year']}   {s['clearing'] / 100:11,.2f}   {price / 100:11,.2f}   "
+            f"{s['receipt'] / 100:9,.2f}   {pnl / 100:12,.2f}"
+        )
+    for key in ("clearing", "limit"):
+        error = mean(abs(s[key] - s["round6"]["clearing"]) for s in scored)
+        print(f"Round 6 clearing-price MAE using {key}: ${error / 100:,.2f}")
     template = (ROOT / "src/nodex/replay.html").read_text(encoding="utf-8")
     report = template.replace(
         "__SEASONS__", json.dumps(seasons, separators=(",", ":"), allow_nan=False)

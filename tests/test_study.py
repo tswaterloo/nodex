@@ -47,7 +47,9 @@ class TestStudy(unittest.TestCase):
             with (data / "auctions.csv").open() as f:
                 reader = csv.DictReader(f)
                 records = list(reader)
-            records[-2]["path_usd"] = "0.01"
+            for row in records:
+                if row["year"] == "2025":
+                    row["path_usd"] = "0.01"
             with (data / "auctions.csv").open("w", newline="") as f:
                 writer = csv.DictWriter(f, fieldnames=reader.fieldnames)
                 writer.writeheader()
@@ -66,8 +68,25 @@ class TestStudy(unittest.TestCase):
             changed = replay(data)
         self.assertEqual(original[:-2], changed[:-2])
         self.assertEqual(original[-2]["limit"], changed[-2]["limit"])
+        self.assertEqual(original[-2]["tail_value"], changed[-2]["tail_value"])
         self.assertNotEqual(original[-2]["receipt"], changed[-2]["receipt"])
         self.assertNotEqual(original[-1]["limit"], changed[-1]["limit"])
+
+    def test_prior_print_execution_and_unfunded_tail_budget(self):
+        seasons = replay()
+        pnl = [
+            bid_result(s["clearing"], s["round6"]["clearing"], s["receipt"])
+            for s in seasons[3:]
+        ]
+        self.assertEqual(pnl, [0, -16270, 0, -183574, 0, 0])
+        case = seasons[-2]
+        self.assertEqual(case["tail_value"], 1778231)
+        self.assertEqual(round(0.9 * case["limit"] + 0.1 * case["tail_value"]), 497628)
+        self.assertEqual(case["round6"]["posted"], "2025-03-27")
+        self.assertEqual(
+            case["hourly_prices"][85 * 24 + 17],
+            [20566, 1306, -5945, 40020, 1597, -25107],
+        )
 
     def test_duplicate_and_missing_endpoint_rejected(self):
         header = ",".join(("Time Stamp", "Name", "PTID", *PRICE_FIELDS))

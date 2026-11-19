@@ -1,108 +1,1071 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#163b37"><title>Nodex | Hudson Valley to New York City</title>
-<style>
-:root{color-scheme:light;--ink:#18332e;--muted:#536660;--rule:#cdd6cf;--bg:#f6f5ee;--green:#22564a;--gold:#a35422}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif}
-header{background:#163b37;color:#fff}.wrap{width:min(100% - 40px,1000px);margin:auto}.brand{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:16px 0;border-bottom:1px solid #54716a}.brand strong{font:700 23px Georgia,serif;letter-spacing:.03em}.brand span,.tag,th{font-size:12px;letter-spacing:.07em;text-transform:uppercase}.brand span{color:#d3e2d8}
-.hero{padding:32px 0 36px}.hero h1{font:normal clamp(32px,5.2vw,64px)/1.06 Georgia,serif;letter-spacing:-.045em;margin:0 0 12px}.hero p{margin:0;color:#dbe6df}
-main{padding-bottom:45px}h2{font:normal 31px/1.2 Georgia,serif;letter-spacing:-.025em;margin:0 0 8px}h3{font-size:18px;margin:0 0 12px}
-select,input,button{font:inherit;color:inherit;padding:9px 12px;border:1px solid #81908a;border-radius:4px;background:#fff}button{cursor:pointer}button:hover{background:#e0e9de}.primary{background:var(--green);color:white;border-color:var(--green)}.primary:hover{background:#143f35}
-input{width:145px}.deskhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:30px 0 16px}.deskhead label{display:flex;align-items:center;gap:10px}.intro,.note{color:var(--muted)}.intro{margin:0}.decision{display:grid;grid-template-columns:1fr 1fr;gap:28px;border-top:1px solid var(--rule);padding:24px 0}.panel{padding:20px;background:#eaf0e7;border-radius:5px}.tag{font-weight:650;color:var(--green)}.bidlabel{display:block;margin:12px 0 8px;font-weight:650}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.note{font-size:14px;margin:8px 0}.history{padding:5px 0}.historyrow{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;margin-top:15px;font-variant-numeric:tabular-nums}.bar{height:9px;background:#dce3d9}.bar i{display:block;height:100%;background:#638a77}.historyrow b{font-size:14px}.result{border-top:2px solid var(--green);padding-top:22px;margin-top:8px}
-.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0;gap:14px}.metrics div{border-left:3px solid #9bb5a5;padding-left:12px}.metrics small{display:block;color:var(--muted)}.metrics strong{font:normal clamp(22px,3vw,34px)/1.25 Georgia,serif;font-variant-numeric:tabular-nums}
-figure{margin:22px 0;background:#fff;border:1px solid var(--rule);padding:15px;border-radius:4px}figcaption{font-weight:650}canvas{width:100%;height:200px;display:block}details{padding:15px 0;border-top:1px solid var(--rule)}summary{cursor:pointer;font-weight:650}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:7px 4px;text-align:right;border-bottom:1px solid var(--rule)}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}footer{border-top:1px solid var(--rule);padding:18px 0}a{color:var(--green)}:focus-visible{outline:3px solid #b06424;outline-offset:2px}
-@media(max-width:640px){.wrap{width:calc(100% - 28px)}.hero{padding:24px 0}.decision{grid-template-columns:1fr;gap:18px}.deskhead{align-items:flex-start;flex-wrap:wrap}.metrics{gap:7px}.metrics div{padding-left:6px}.brand span{font-size:10px}}
-@media print{.actions,footer{display:none}header{background:white;color:#163b37}.hero p,.brand span{color:#163b37}}
-</style>
-</head>
-<body>
-<header><div class="wrap"><div class="brand"><strong>Nodex</strong><span>NYISO · Transmission congestion contracts</span></div>
-<div class="hero"><h1>Hudson Valley → New York City</h1><p>What would you pay for one megawatt of summer congestion?</p></div></div></header>
-<main class="wrap">
-<div class="deskhead"><div><h2>Spring auction</h2><p class="intro">Round 5 · 1 MW around the clock · May 1 – October 31</p></div>
-<label>Delivery year <select id="year"></select></label></div>
-<section class="decision" aria-label="Pre-auction information">
-<div class="history"><h3>Prior summer payouts</h3><p class="note">Gross day-ahead congestion receipts for the same path. Each bar covers one full delivery season.</p><div id="history"></div></div>
-<form id="form" class="panel"><span class="tag">Your decision</span><label class="bidlabel" for="bid">Maximum bid ($ for the season)</label>
-<input id="bid" type="number" required step="0.01" inputmode="decimal"><p class="note">The starting bid is the mean payout of the three previous summers.</p>
-<div class="actions"><button class="primary" type="submit">Submit bid &amp; reveal</button><button id="pass" type="button">Pass &amp; reveal</button></div></form></section>
-<section class="result" id="result" hidden aria-labelledby="resultTitle">
-<span class="tag" id="resultYear"></span><h2 id="resultTitle" tabindex="-1">Auction result</h2><p id="decisionText"></p>
-<div class="metrics"><div><small>Clearing price</small><strong id="clearing"></strong></div><div><small>Summer receipts</small><strong id="receipt"></strong></div><div><small>Your gross P&amp;L</small><strong id="pnl"></strong></div></div>
-<figure><figcaption>Cumulative congestion receipts for 1 MW</figcaption><canvas id="chart" role="img" aria-label="Cumulative daily receipts and the auction price"></canvas><p class="note">Solid green shows receipts. The dashed line is the auction price.</p></figure>
-<h3>What did a buyer hedge?</h3><p id="hedge"></p><p id="tail"></p>
-<details><summary>Monthly receipts and market record</summary><div class="scroll"><table><thead><tr><th>Delivery month</th><th>Congestion receipts</th></tr></thead><tbody id="months"></tbody></table></div><p id="award"></p><a id="source" href="#">NYISO award report (CSV)</a></details>
-</section>
-<details><summary>Contract, bid and settlement assumptions</summary>
-<p>A buyer collects the day-ahead congestion difference from Hudson Valley (PTID 61758) to NYC (61761). NYISO subtracts its published congestion column in the zonal price formula, so each hourly receipt equals Hudson Valley’s column minus NYC’s. A negative difference costs the holder money.</p>
-<p>A bid strictly above the reported clearing price receives a hypothetical 1 MW at that price. A tie or a pass receives zero. Actual allocation depends on simultaneous feasibility and other bids. The replay excludes fees, funding, collateral and invoice adjustments.</p>
-<p>For a flat 1 MW buyer exposed to the NYC-minus-Hudson Valley price difference, subtracting the TCC receipts leaves marginal losses and published-price rounding. Fees and varying physical load would leave additional exposure.</p>
-</details></main>
-<footer><div class="wrap">Source data · <a href="https://www.nyiso.com/transmission-congestion-contracts-tcc">NYISO auctions</a> · <a href="https://mis.nyiso.com/public/P-2Alist.htm">Day-ahead zonal prices</a></div></footer>
-<script>
-const seasons = __SEASONS__;
-const el = id => document.getElementById(id);
-const money = cents => (cents / 100).toLocaleString('en-US',{style:'currency',currency:'USD'});
-const current = () => seasons.find(s => s.year === Number(el('year').value));
-for (const season of seasons.slice(3).reverse()) el('year').add(new Option(season.year, season.year));
-function reset() {
-  const season = current();
-  const prior = seasons.slice(seasons.indexOf(season)-3, seasons.indexOf(season));
-  const max = Math.max(...prior.map(s => s.receipt));
-  el('result').hidden = true;
-  el('bid').value = (season.limit / 100).toFixed(2);
-  el('history').replaceChildren();
-  for (const s of prior) {
-    const row = document.createElement('div');
-    row.className = 'historyrow';
-    row.innerHTML = '<span>'+s.year+'</span><div class="bar"><i style="width:'+100*s.receipt/max+'%"></i></div><b>'+money(s.receipt)+'</b>';
-    el('history').append(row);
-  }
-}
-function draw() {
-  if (el('result').hidden) return;
-  const s = current(), canvas = el('chart'), ctx = canvas.getContext('2d');
-  const w = canvas.clientWidth, h = canvas.clientHeight, scale = window.devicePixelRatio || 1;
-  canvas.width = Math.round(w*scale); canvas.height = Math.round(h*scale); ctx.scale(scale,scale);
-  let receipts = [0];
-  for (const day of s.daily) receipts.push(receipts.at(-1)+day[1]);
-  const high = Math.max(s.clearing,...receipts), low = Math.min(0,...receipts);
-  const x = i => 48+(w-62)*i/(receipts.length-1), y = v => h-26-(h-52)*(v-low)/(high-low);
-  ctx.font = '12px system-ui'; ctx.fillStyle = '#536660'; ctx.fillText('$0',3,y(0)+4);
-  ctx.fillText('$'+Math.round(high/100).toLocaleString('en-US'),0,y(high)+4);
-  ctx.fillText('May 1',48,h-4); ctx.fillText('Oct 31',w-48,h-4);
-  ctx.strokeStyle = '#a35422'; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(x(0),y(s.clearing));
-  ctx.lineTo(x(receipts.length-1),y(s.clearing)); ctx.stroke(); ctx.setLineDash([]);
-  ctx.strokeStyle = '#22564a'; ctx.lineWidth = 2.5; ctx.beginPath();
-  receipts.forEach((v,i) => i ? ctx.lineTo(x(i),y(v)) : ctx.moveTo(x(i),y(v))); ctx.stroke();
-}
-function reveal(pass) {
-  const s = current(), bid = Math.round(el('bid').valueAsNumber*100), filled = !pass && bid > s.clearing;
-  el('result').hidden = false;
-  el('resultYear').textContent = 'Summer '+s.year;
-  el('decisionText').textContent = pass ? 'You passed on this auction.' : filled ?
-    'Your '+money(bid)+' limit would clear at '+money(s.clearing)+' for 1 MW.' :
-    'Your '+money(bid)+' limit leaves you unfilled under the replay rule.';
-  el('clearing').textContent = money(s.clearing); el('receipt').textContent = money(s.receipt);
-  el('pnl').textContent = money(filled ? s.always_buy : 0);
-  el('hedge').textContent = 'A flat 1 MW physical buyer faced '+money(s.basis)+' in total zonal price differences. With the TCC at auction cost, that exposure cost '+money(s.basis-s.receipt+s.clearing)+' over the summer.';
-  el('tail').textContent = 'Average cost on the ten most expensive days was '+money(s.tail_unhedged)+' unhedged and '+money(s.tail_hedged)+' hedged, ranking each book separately and spreading the premium evenly over all 184 days.';
-  const monthly = new Map();
-  for (const [date,cash] of s.daily) {
-    const month = date.slice(0,7); monthly.set(month,(monthly.get(month) || 0)+cash);
-  }
-  el('months').replaceChildren();
-  for (const [month,cash] of monthly) {
-    const row = el('months').insertRow(); row.insertCell().textContent = month; row.insertCell().textContent = money(cash);
-  }
-  el('award').textContent = 'The finalized round, posted '+s.posted+', reports '+s.mw+' MW of buy awards on this path.';
-  el('source').href = 'https://tcc.nyiso.com/tcc/public/view_awards_summary_xls_view.do?display=Y&format=csv&roundVersionId='+s.round_id;
-  draw(); el('resultTitle').focus();
-}
-el('year').addEventListener('change',reset);
-el('form').addEventListener('submit',e => {e.preventDefault();reveal(false);});
-el('pass').addEventListener('click',() => reveal(true));
-window.addEventListener('resize',draw); reset();
-</script></body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#173b34" />
+    <title>Nodex | New York congestion auction</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f5f4ed;
+        --ink: #173830;
+        --muted: #50685f;
+        --line: #ccd4c8;
+        --pine: #194d40;
+        --mint: #d9efb1;
+        --orange: #ad522b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          16px/1.48 "Instrument Sans",
+          system-ui,
+          sans-serif;
+      }
+      .wrap {
+        width: min(1180px, calc(100% - 64px));
+        margin: auto;
+      }
+      header {
+        background: #173b34;
+        color: #edf3e7;
+      }
+      .brand {
+        padding: 16px 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #537569;
+      }
+      .brand b {
+        font:
+          bold 24px/1 Georgia,
+          serif;
+      }
+      .brand span,
+      .eyebrow,
+      th,
+      .tag {
+        font:
+          600 12px/1.4 "IBM Plex Mono",
+          monospace;
+        letter-spacing: 0.055em;
+        text-transform: uppercase;
+      }
+      .brand span {
+        color: #c7d5c9;
+      }
+      .hero {
+        padding: 26px 0 30px;
+      }
+      .hero h1 {
+        font:
+          normal clamp(34px, 4.9vw, 65px)/1.08 "Instrument Serif",
+          Georgia,
+          serif;
+        letter-spacing: -0.045em;
+        margin: 0 0 8px;
+      }
+      .hero p {
+        margin: 0;
+        color: #d5e0d3;
+      }
+      .route {
+        color: #b3d499;
+        font-family: system-ui;
+        font-weight: 300;
+      }
+      main {
+        padding: 22px 0 40px;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select,
+      input[type="number"] {
+        border: 1px solid #98a79a;
+        border-radius: 4px;
+        background: #fff;
+        padding: 8px 12px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--pine);
+        background: #eaf0e5;
+      }
+      button.primary {
+        background: var(--pine);
+        border-color: var(--pine);
+        color: white;
+        font-weight: 650;
+      }
+      button.primary:hover {
+        background: #0f352b;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #aa5b2d;
+        outline-offset: 3px;
+      }
+      .deskbar,
+      .row,
+      .actions,
+      .legend,
+      .dayhead,
+      .audit-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .deskbar {
+        margin-bottom: 18px;
+      }
+      .deskbar h2,
+      .deskbar p {
+        margin: 0;
+      }
+      .deskbar label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+      }
+      .deskbar select {
+        font-weight: 650;
+      }
+      h2,
+      h3,
+      h4,
+      p {
+        margin: 0;
+      }
+      h2 {
+        font:
+          normal 32px/1.2 "Instrument Serif",
+          Georgia,
+          serif;
+        letter-spacing: -0.03em;
+      }
+      h3 {
+        font-size: 18px;
+        line-height: 1.25;
+      }
+      p + p {
+        margin-top: 8px;
+      }
+      .sub,
+      .note {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .tag,
+      .eyebrow {
+        color: var(--muted);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 1.5fr 1fr;
+        gap: 18px;
+        align-items: stretch;
+      }
+      .card {
+        background: #fdfdf8;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 20px 22px;
+        min-width: 0;
+      }
+      .card h3 {
+        margin: 4px 0;
+      }
+      .ticket {
+        background: #eaf0e6;
+        border-color: #becdbb;
+      }
+      .legend {
+        justify-content: flex-start;
+        margin: 8px 0 0;
+        font-size: 13px;
+        gap: 15px;
+      }
+      .swatch {
+        display: inline-block;
+        width: 12px;
+        height: 3px;
+        vertical-align: middle;
+        margin-right: 5px;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 180px;
+        margin-top: 8px;
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        margin-top: 10px;
+        border-top: 1px solid var(--line);
+      }
+      .facts div {
+        padding: 9px 5px 0 0;
+      }
+      .facts span,
+      .metric span {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .facts b,
+      .metric strong,
+      .quote {
+        font-variant-numeric: tabular-nums;
+      }
+      .ticket label {
+        display: block;
+      }
+      .weight {
+        margin: 12px 0 9px;
+      }
+      .weight label {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .weight input,
+      .range {
+        width: 100%;
+        accent-color: var(--pine);
+        margin: 7px 0 0;
+        cursor: pointer;
+      }
+      .bidrow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 0;
+      }
+      .bidrow input {
+        width: 148px;
+        font-weight: 650;
+        background: #fffef8;
+      }
+      .actions {
+        justify-content: flex-start;
+        margin-top: 12px;
+      }
+      .actions button {
+        font-size: 14px;
+      }
+      .smallbtn {
+        font-size: 13px;
+        padding: 5px 8px;
+      }
+      .step {
+        display: inline-block;
+        padding: 3px 8px;
+        background: #d8e8d2;
+        color: #264d37;
+        border-radius: 3px;
+      }
+      .quote {
+        margin-top: 12px;
+        background: #f6f8ee;
+        padding: 10px 12px;
+        border-left: 3px solid #658860;
+      }
+      .quote span {
+        display: block;
+        font-size: 13px;
+      }
+      .resultgrid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin: 14px 0;
+      }
+      .metric {
+        background: #fffef9;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 14px 16px;
+      }
+      .metric strong {
+        font:
+          normal clamp(24px, 3.3vw, 41px)/1.25 "Instrument Serif",
+          Georgia,
+          serif;
+      }
+      .books {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        gap: 16px;
+      }
+      .booklines {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: baseline;
+        gap: 7px 10px;
+        margin: 12px 0;
+      }
+      .booklines b {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .audit {
+        margin: 18px 0;
+      }
+      .audit-head {
+        margin-bottom: 8px;
+      }
+      .tablewrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: right;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      th,
+      td {
+        padding: 8px 7px;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+      }
+      th {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+      }
+      figure {
+        margin: 0;
+      }
+      .dayhead {
+        font-size: 14px;
+        margin-top: 6px;
+      }
+      .dayhead output {
+        font-weight: bold;
+      }
+      .daycontrols {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+      }
+      .dayfoot {
+        font-size: 14px;
+      }
+      .dayfoot strong {
+        color: var(--pine);
+      }
+      details {
+        padding: 13px 0;
+        border-top: 1px solid var(--line);
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      details p {
+        margin: 9px 0 0;
+        max-width: 92ch;
+      }
+      a {
+        color: var(--pine);
+      }
+      footer {
+        padding: 14px 0 28px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .after {
+        margin-top: 15px;
+      }
+      .note a {
+        white-space: nowrap;
+      }
+      @media (max-width: 790px) {
+        .layout,
+        .books {
+          grid-template-columns: 1fr;
+        }
+        .wrap {
+          width: calc(100% - 32px);
+        }
+        .card {
+          padding: 15px;
+        }
+        .hero {
+          padding: 18px 0 22px;
+        }
+        .deskbar {
+          gap: 10px;
+        }
+        .resultgrid {
+          gap: 6px;
+        }
+        .metric {
+          padding: 8px;
+        }
+        .brand span {
+          font-size: 10px;
+        }
+        .books canvas {
+          height: 156px;
+        }
+      }
+      @media (max-width: 420px) {
+        .metric strong {
+          font-size: 20px;
+        }
+        .metric span {
+          font-size: 11px;
+        }
+        .deskbar h2 {
+          font-size: 28px;
+        }
+        .brand b {
+          font-size: 22px;
+        }
+        .actions {
+          gap: 6px;
+        }
+        .daycontrols {
+          flex-wrap: wrap;
+        }
+      }
+      @media print {
+        button,
+        select,
+        input,
+        footer {
+          display: none;
+        }
+        header {
+          background: white;
+          color: #173830;
+        }
+        .hero p,
+        .brand span {
+          color: #173830;
+        }
+        .layout,
+        .books {
+          display: block;
+        }
+        .card,
+        .audit {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <div class="brand">
+          <b>Nodex</b><span>NYISO / Transmission auctions</span>
+        </div>
+        <div class="hero">
+          <h1>Hudson Valley <span class="route">→</span> New York City</h1>
+          <p>
+            Price one megawatt of summer congestion. You have two rounds to buy
+            it.
+          </p>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="deskbar">
+        <div>
+          <h2 id="stage" tabindex="-1">Spring auction</h2>
+          <p class="sub">
+            1 MW around the clock · May 1 – October 31 · 4,416 delivery hours
+          </p>
+        </div>
+        <label
+          >Delivery year
+          <select id="year"></select
+        ></label>
+      </div>
+      <section id="auction" class="layout" aria-label="Pre-auction workspace">
+        <div class="card">
+          <span class="eyebrow">Before the auction</span>
+          <h3>What the last three summers paid</h3>
+          <p class="note">
+            Cumulative day-ahead congestion receipts for the same 1 MW path.
+          </p>
+          <canvas
+            id="historyChart"
+            role="img"
+            aria-label="Cumulative receipts in each of the three prior summers"
+          ></canvas>
+          <div class="legend" id="historyLegend"></div>
+          <div id="priorQuote" class="quote" hidden></div>
+        </div>
+        <form id="form" class="card ticket">
+          <span class="tag step" id="round" role="status"></span>
+          <h3>Your limit order</h3>
+          <div class="weight">
+            <div class="row">
+              <label for="weight">Weight on costly delivery days</label
+              ><output id="weightLabel" for="weight"></output>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value="0"
+              id="weight"
+              aria-describedby="weightHelp"
+            />
+            <p class="note" id="weightHelp">
+              At 0%, the limit is the mean summer payout. Increase the weight to
+              value protection for a flat physical buyer.
+            </p>
+          </div>
+          <label for="bid"><strong>Maximum bid for 1 MW</strong></label>
+          <div class="bidrow">
+            <span>$</span
+            ><input
+              type="number"
+              step="0.01"
+              id="bid"
+              required
+              inputmode="decimal"
+            /><span class="sub">/ season</span>
+          </div>
+          <p class="note" id="valuation"></p>
+          <div class="actions">
+            <button type="submit" class="primary">Submit bid</button
+            ><button type="button" id="pass">Pass this round</button>
+          </div>
+        </form>
+      </section>
+      <section id="settled" hidden aria-labelledby="stage">
+        <p id="outcome"></p>
+        <div class="resultgrid">
+          <div class="metric">
+            <span id="costLabel">Auction cost</span><strong id="cost"></strong>
+          </div>
+          <div class="metric">
+            <span>Contract receipts / MW</span><strong id="receipt"></strong>
+          </div>
+          <div class="metric">
+            <span>Your gross trading P&amp;L</span><strong id="pnl"></strong>
+          </div>
+        </div>
+        <div class="books">
+          <figure class="card">
+            <figcaption>
+              <span class="eyebrow">Delivery ledger</span>
+              <h3>Follow the cash through summer</h3>
+            </figcaption>
+            <canvas
+              id="ledgerChart"
+              role="img"
+              aria-label="Cumulative receipts against the auction price"
+            ></canvas>
+            <div class="dayhead">
+              <label for="day"
+                >Delivery day · <output id="date" for="day"></output
+              ></label>
+              <div class="daycontrols">
+                <button id="bestDay" class="smallbtn">
+                  Highest payout day
+                </button>
+              </div>
+            </div>
+            <input
+              type="range"
+              id="day"
+              class="range"
+              min="0"
+              max="183"
+              value="183"
+            />
+            <p id="dayCash" class="dayfoot"></p>
+            <p class="note" id="lineCaption"></p>
+          </figure>
+          <div class="card">
+            <span class="eyebrow">Physical hedge</span>
+            <h3>What protection cost</h3>
+            <p class="note" id="bookPrice"></p>
+            <div class="booklines" id="book"></div>
+            <p class="note">
+              The ten costliest days are ranked separately in each book. The
+              hedged daily cost includes 1/184 of the premium.
+            </p>
+          </div>
+        </div>
+        <details id="hourDetail" class="after">
+          <summary>Audit one hour against the NYISO prices</summary>
+          <div class="dayhead">
+            <label for="hour"
+              >Hour beginning, Eastern time ·
+              <strong id="hourDate"></strong></label
+            ><select id="hour"></select>
+          </div>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Published $/MWh</th>
+                  <th>Hudson Valley</th>
+                  <th>New York City</th>
+                </tr>
+              </thead>
+              <tbody id="rawRows"></tbody>
+            </table>
+          </div>
+          <p id="hourMath"></p>
+          <p class="note">
+            <a id="archive">Open the source month at NYISO (ZIP)</a>
+          </p>
+        </details>
+        <div class="actions">
+          <button id="restart" class="primary">Replay this summer</button
+          ><button id="download">Download daily ledger (CSV)</button>
+        </div>
+      </section>
+      <section class="audit" id="audit" hidden>
+        <div class="audit-head">
+          <h3>Auction record</h3>
+          <span class="note">Finalized NYISO reports</span>
+        </div>
+        <div class="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Round</th>
+                <th>Posted</th>
+                <th>Your bid</th>
+                <th>Clear / MW</th>
+                <th>Buy awards</th>
+                <th>Your fill</th>
+              </tr>
+            </thead>
+            <tbody id="tickets"></tbody>
+          </table>
+        </div>
+      </section>
+      <details class="after">
+        <summary>How to price the physical hedge</summary>
+        <p>
+          In each of the prior three summers, compare a flat buyer’s daily
+          NYC-minus-Hudson Valley basis cost before and after subtracting the
+          congestion payout. The saving on the ten most expensive days, before
+          premium, gives a stress-case daily budget. Multiply by 184 days to
+          express it as a seasonal bid. At 100% the model uses the mean of those
+          three stress budgets. At intermediate weights it blends the stress
+          budget with the mean seasonal payout. The weight is your risk
+          preference. Fees and financing would reduce the limit.
+        </p>
+      </details>
+      <details>
+        <summary>Contract, information and fill assumptions</summary>
+        <p>
+          The contract covers day-ahead congestion from PTID 61758 to 61761.
+          NYISO subtracts its published congestion column when calculating zonal
+          prices. Each hourly receipt equals Hudson Valley’s column minus NYC’s.
+          A negative difference costs the owner money. Physical basis also
+          includes marginal losses.
+        </p>
+        <p>
+          You can acquire at most 1 MW across rounds 5 and 6. The replay reveals
+          the previous round’s finalized report before the next decision and
+          withholds delivery results until bidding ends. A limit strictly above
+          the clearing price gets a hypothetical price-taking fill at that
+          price. A tie or a pass gets zero. Real allocations depend on competing
+          orders and simultaneous feasibility. Fees, financing, collateral and
+          invoice adjustments are excluded.
+        </p>
+      </details>
+    </main>
+    <footer class="wrap">
+      Source data ·
+      <a href="https://www.nyiso.com/transmission-congestion-contracts-tcc"
+        >NYISO auctions</a
+      >
+      ·
+      <a href="https://mis.nyiso.com/public/P-2Alist.htm"
+        >Day-ahead zonal prices</a
+      >
+    </footer>
+    <script>
+      const seasons = __SEASONS__;
+      const el = (id) => document.getElementById(id);
+      const money = (cents) =>
+        (cents / 100).toLocaleString("en-US", {
+          style: "currency",
+          currency: "USD",
+        });
+      const colors = ["#7d886e", "#b15d39", "#195c4a"];
+      const season = () =>
+        seasons.find((s) => s.year === Number(el("year").value));
+      const prior = () => {
+        const i = seasons.indexOf(season());
+        return seasons.slice(i - 3, i);
+      };
+      const roundData = (round) => (round === 5 ? season() : season().round6);
+      let orders = [],
+        round = 5;
+      for (let h = 0; h < 24; h++)
+        el("hour").add(new Option(String(h).padStart(2, "0") + ":00", h));
+      for (const s of seasons.slice(3).reverse())
+        el("year").add(new Option(s.year, s.year));
+      el("year").value = "2025";
+
+      function running(daily) {
+        const totals = [0];
+        for (const [, cash] of daily) totals.push(totals.at(-1) + cash);
+        return totals;
+      }
+      function chart(id, series, price = null, cursor = null) {
+        const c = el(id),
+          w = c.clientWidth,
+          h = c.clientHeight;
+        if (!w) return;
+        const ratio = window.devicePixelRatio || 1;
+        c.width = Math.round(w * ratio);
+        c.height = Math.round(h * ratio);
+        const ctx = c.getContext("2d");
+        ctx.scale(ratio, ratio);
+        const values = series.flatMap((s) => s.values);
+        const lo = Math.min(0, ...values),
+          hi = Math.max(1, price ?? 0, ...values);
+        const x = (i) => 54 + ((w - 66) * i) / 184;
+        const y = (v) => h - 22 - ((h - 44) * (v - lo)) / (hi - lo);
+        ctx.font = "11px system-ui";
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 2; i++) {
+          const v = lo + ((hi - lo) * i) / 2;
+          ctx.strokeStyle = "#dce1d8";
+          ctx.beginPath();
+          ctx.moveTo(x(0), y(v));
+          ctx.lineTo(x(184), y(v));
+          ctx.stroke();
+          ctx.fillStyle = "#50685f";
+          ctx.fillText(
+            "$" + Math.round(v / 100).toLocaleString("en-US"),
+            1,
+            y(v) + 3,
+          );
+        }
+        ctx.fillText("May 1", x(0), h - 2);
+        ctx.fillText("Oct 31", w - 42, h - 2);
+        if (price !== null) {
+          ctx.strokeStyle = "#ad522b";
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(x(0), y(price));
+          ctx.lineTo(x(184), y(price));
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        for (const line of series) {
+          ctx.strokeStyle = line.color;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          line.values.forEach((v, i) =>
+            i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v)),
+          );
+          ctx.stroke();
+        }
+        if (cursor !== null) {
+          const v = series[0].values[cursor];
+          ctx.fillStyle = "#173830";
+          ctx.beginPath();
+          ctx.arc(x(cursor), y(v), 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#799285";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x(cursor), y(v));
+          ctx.lineTo(x(cursor), h - 22);
+          ctx.stroke();
+        }
+      }
+      function referenceBid() {
+        const w = Number(el("weight").value) / 100,
+          s = season();
+        return Math.round((1 - w) * s.limit + w * s.tail_value);
+      }
+      function useReference() {
+        const w = Number(el("weight").value),
+          bid = referenceBid();
+        el("weightLabel").textContent = w + "%";
+        el("valuation").textContent =
+          "Model limit " + money(bid) + " · you can enter your own bid.";
+        el("bid").value = (bid / 100).toFixed(2);
+      }
+      function auctionView() {
+        el("stage").textContent = "Spring auction · " + season().year;
+        el("round").textContent = "Round " + round + " • 1 MW available";
+        el("priorQuote").hidden = round === 5;
+        if (round === 6) {
+          const p = roundData(5);
+          el("priorQuote").replaceChildren();
+          const text = document.createElement("strong");
+          text.textContent = "Round 5 cleared at " + money(p.clearing);
+          const date = document.createElement("span");
+          date.textContent =
+            "Posted " +
+            p.posted +
+            " · " +
+            p.mw +
+            " MW of buy awards on this path.";
+          const button = document.createElement("button");
+          button.className = "smallbtn";
+          button.textContent = "Use this price as my limit";
+          button.onclick = () => {
+            el("bid").value = (p.clearing / 100).toFixed(2);
+            el("bid").focus();
+          };
+          el("priorQuote").append(text, date, button);
+        }
+        const history = prior();
+        el("historyLegend").replaceChildren();
+        history.forEach((s, i) => {
+          const item = document.createElement("span"),
+            swatch = document.createElement("i");
+          swatch.className = "swatch";
+          swatch.style.background = colors[i];
+          item.append(swatch, s.year + " · " + money(s.receipt));
+          el("historyLegend").append(item);
+        });
+        chart(
+          "historyChart",
+          history.map((s, i) => ({
+            values: running(s.daily),
+            color: colors[i],
+          })),
+        );
+      }
+      function reset() {
+        orders = [];
+        round = 5;
+        el("settled").hidden = true;
+        el("audit").hidden = true;
+        el("auction").hidden = false;
+        el("hourDetail").open = false;
+        el("hour").value = 17;
+        el("tickets").replaceChildren();
+        el("weight").value = 0;
+        useReference();
+        auctionView();
+      }
+      function record(bid) {
+        if (!el("settled").hidden) return;
+        const r = roundData(round),
+          filled = bid !== null && bid > r.clearing;
+        orders.push({ round, bid, filled, clearing: r.clearing });
+        const tr = el("tickets").insertRow();
+        const link = document.createElement("a");
+        link.href =
+          "https://tcc.nyiso.com/tcc/public/view_awards_summary_xls_view.do?display=Y&format=csv&roundVersionId=" +
+          r.round_id;
+        link.textContent = "Round " + round;
+        tr.insertCell().append(link);
+        for (const v of [
+          r.posted,
+          bid === null ? "Pass" : money(bid),
+          money(r.clearing),
+          r.mw + " MW",
+          filled ? "1 MW" : "0 MW",
+        ])
+          tr.insertCell().textContent = v;
+        el("audit").hidden = false;
+        if (!filled && round === 5) {
+          round = 6;
+          auctionView();
+          el("bid").focus();
+          return;
+        }
+        el("auction").hidden = true;
+        el("settled").hidden = false;
+        el("day").value = 183;
+        const s = season(),
+          entry = orders.at(-1);
+        el("stage").textContent = "Summer " + s.year + " settlement";
+        el("outcome").textContent = filled
+          ? "Bought 1 MW in round " +
+            entry.round +
+            " at " +
+            money(entry.clearing) +
+            "."
+          : "You finished both rounds flat. Buying at the final clearing price would have returned " +
+            money(s.receipt - r.clearing) +
+            " before expenses.";
+        el("cost").textContent = money(filled ? r.clearing : 0);
+        el("receipt").textContent = money(s.receipt);
+        el("pnl").textContent = money(filled ? s.receipt - r.clearing : 0);
+        el("bookPrice").textContent =
+          "Flat 1 MW physical exposure, with and without a TCC bought at the round " +
+          entry.round +
+          " price of " +
+          money(r.clearing) +
+          ".";
+        const rows = [
+          ["Unhedged summer cost", s.basis],
+          ["Hedged summer cost", s.basis - s.receipt + r.clearing],
+          ["Ten-day average · unhedged", s.tail_unhedged],
+          [
+            "Ten-day average · hedged",
+            Math.round(s.residual_tail + r.clearing / 184),
+          ],
+        ];
+        el("book").replaceChildren();
+        for (const [name, value] of rows) {
+          const label = document.createElement("span"),
+            v = document.createElement("b");
+          label.textContent = name;
+          v.textContent = money(value);
+          el("book").append(label, v);
+        }
+        el("lineCaption").textContent =
+          "Green shows cumulative receipts. The dashed line marks the round " +
+          entry.round +
+          " price.";
+        dayView();
+        el("stage").focus();
+      }
+      function dayView() {
+        const s = season(),
+          i = Number(el("day").value),
+          totals = running(s.daily),
+          entry = orders.at(-1);
+        const [date, cash] = s.daily[i];
+        el("date").textContent = date;
+        el("dayCash").textContent =
+          money(cash) +
+          " contract payout for the day · " +
+          money(s.daily_basis[i]) +
+          " physical basis cost · " +
+          money(totals[i + 1]) +
+          " received since May 1.";
+        hourView();
+        chart(
+          "ledgerChart",
+          [{ values: totals, color: colors[2] }],
+          entry.clearing,
+          i + 1,
+        );
+      }
+      function hourView() {
+        const s = season(),
+          d = Number(el("day").value),
+          h = Number(el("hour").value);
+        const [hud, hudLoss, hudMcc, nyc, nycLoss, nycMcc] =
+          s.hourly_prices[24 * d + h];
+        const date = s.daily[d][0];
+        el("hourDate").textContent = date;
+        el("rawRows").replaceChildren();
+        for (const row of [
+          ["Zonal price", hud, nyc],
+          ["Marginal losses", hudLoss, nycLoss],
+          ["Published congestion", hudMcc, nycMcc],
+        ]) {
+          const tr = el("rawRows").insertRow();
+          tr.insertCell().textContent = row[0];
+          tr.insertCell().textContent = money(row[1]);
+          tr.insertCell().textContent = money(row[2]);
+        }
+        el("hourMath").textContent =
+          "One MW for one hour: the physical spread is " +
+          money(nyc - hud) +
+          ". The contract pays " +
+          money(hudMcc) +
+          " minus (" +
+          money(nycMcc) +
+          ") = " +
+          money(hudMcc - nycMcc) +
+          ". The buyer retains " +
+          money(nyc - hud - hudMcc + nycMcc) +
+          " of basis before premium.";
+        el("archive").href =
+          "https://mis.nyiso.com/public/csv/damlbmp/" +
+          date.slice(0, 7).replace("-", "") +
+          "01damlbmp_zone_csv.zip";
+      }
+      function exportLedger() {
+        const s = season(),
+          entry = orders.at(-1),
+          price = entry.clearing;
+        const lines = [
+          "date,round,reference_price_usd,position_mw,contract_receipt_usd_per_mw,physical_basis_usd,own_cumulative_pnl_usd",
+        ];
+        let total = 0;
+        s.daily.forEach(([date, cash], i) => {
+          total += cash;
+          lines.push(
+            [
+              date,
+              entry.round,
+              price / 100,
+              Number(entry.filled),
+              cash / 100,
+              s.daily_basis[i] / 100,
+              entry.filled ? (total - price) / 100 : 0,
+            ].join(","),
+          );
+        });
+        const url = URL.createObjectURL(
+          new Blob([lines.join("\n") + "\n"], { type: "text/csv" }),
+        );
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "nodex-" + s.year + "-round-" + entry.round + ".csv";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      el("year").onchange = reset;
+      el("restart").onclick = () => {
+        reset();
+        el("stage").focus();
+      };
+      el("weight").oninput = useReference;
+      el("form").onsubmit = (e) => {
+        e.preventDefault();
+        record(Math.round(el("bid").valueAsNumber * 100));
+      };
+      el("pass").onclick = () => record(null);
+      el("day").oninput = dayView;
+      el("hour").onchange = hourView;
+      el("bestDay").onclick = () => {
+        const a = season().daily.map((d) => d[1]);
+        el("day").value = a.indexOf(Math.max(...a));
+        dayView();
+      };
+      el("download").onclick = exportLedger;
+      window.addEventListener("resize", () =>
+        el("settled").hidden ? auctionView() : dayView(),
+      );
+      reset();
+    </script>
+  </body>
+</html>

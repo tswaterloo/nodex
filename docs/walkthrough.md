@@ -18,9 +18,19 @@ The physical buyer owes **$194.54** of basis for one MW for the hour. NYISO’s 
 
 In the offline demo, choose 2025. The 2022, 2023 and 2024 full-summer receipts were $6,348.95, $1,563.49 and $2,747.72. Their mean is $3,553.39. The spring bid uses only receipts that had already occurred. Dividing the $4,959.63 clearing price by 4,416 delivery hours gives a market-implied average of about $1.12/MWh.
 
-Bid $5,000 and reveal. The assumed fill costs $4,959.63. July 25 paid $686.74 across the day, yet the whole summer paid just $2,365.66. One spectacular day tells you little about the right price for a six-month obligation.
+Replay the summer and enter a $5,000 limit in round 5. The assumed fill costs $4,959.63. July 25 paid $686.74 across the day, yet the whole summer paid just $2,365.66. One spectacular day tells you little about the right price for a six-month obligation.
 
 For a flat physical buyer, the 2025 unhedged basis bill was $5,746.54. Buying the hedge raised its seasonal cost to $8,340.51, including the auction premium. It also reduced expensive-day exposure. Take the ten highest daily costs for each book separately. The unhedged average was $237.12, the hedged average was $72.97 after allocating the premium evenly over delivery days. An inventory-free speculator and a buyer with a physical obligation can rationally have different reservation prices.
+
+## Price a hedge before you know the outcome
+
+At 0% weight, the 2025 model uses the **$3,553.39** average payout of the previous three summers. To value protection, compute each prior summer’s mean physical cost across its ten worst days. Do the same after subtracting each day’s TCC receipts, ranking the hedged days separately. Their difference is a daily premium budget for that stress statistic. Multiplying by 184 and averaging the three summers gives **$17,782.31**.
+
+A flat physical buyer who weights the mean 90% and the ten-day stress statistic 10% gets a **$4,976.28** reservation price. The auction premium enters every day equally in this comparison, so it shifts both mean and tail cost dollar for dollar after scaling to the full season. The risk preference has to come from the buyer. The example ignores funding, and the historical tail is sensitive to a few outage or weather days. A desk with variable hourly exposure would have to rerun the book with its own load shape.
+
+## When the earlier price is informative
+
+Start round 6 in 2024 by passing in round 5. The market has just paid **$4,857.60**. Use that as your maximum. You would buy at **$4,583.46**, a $274.14 discount to the previous clear. Delivery paid **$2,747.72**, leaving a **$1,835.74 loss** before expenses. Explain how a reasonable execution benchmark can still be a poor estimate of what you are buying.
 
 ## Questions worth practicing
 
@@ -37,6 +47,6 @@ For a flat physical buyer, the 2025 unhedged basis bill was $5,746.54. Buying th
 
 A compact project line for applications, once you can reproduce it on your own:
 
-> Analyzed nine NYISO transmission auctions against 39,744 hourly price pairs. Replayed six pre-auction bids and quantified the cost and tail protection of a 1 MW Hudson Valley–NYC hedge.
+> Priced a 1 MW Hudson Valley–NYC congestion hedge across 18 NYISO auction rounds and 39,744 delivery hours. Compared pre-bid estimates with clearing prices and traced the cost of hedging through the physical book’s ten most expensive days.
 
 The former multi-strategy prototype is available in Git history. Its FTR replay settled on real-time spreads at an assumed auction price. Its combined book passed the final auction’s exposures to earlier virtual bids. Its default “empirical snapshot” generated prices from a random seed. The published two-month NYISO battery study used a different threshold strategy from the simulated Bellman battery. Those results cannot substantiate a live trading record or validate the new TCC study. [Original prototype](https://github.com/tswaterloo/nodex/tree/0aa5f62)

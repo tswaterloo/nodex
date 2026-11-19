@@ -7,11 +7,17 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 
 from nodex.nyiso import ROOT
-from nodex.study import replay, value_from_history
+from nodex.study import bid_result, replay
 
 seasons = replay()
 scored = seasons[3:]
 case = next(s for s in scored if s["year"] == 2025)
+prior_print_error = sum(
+    abs(s["clearing"] - s["round6"]["clearing"]) for s in scored
+) / len(scored)
+prior_print_loss = sum(
+    bid_result(s["clearing"], s["round6"]["clearing"], s["receipt"]) for s in scored
+)
 ink, muted, green, rust = "#18332e", "#4e655b", "#235b4b", "#a45429"
 plt.rcParams.update(
     {"font.family": "DejaVu Sans", "text.parse_math": False, "pdf.fonttype": 42}
@@ -31,7 +37,7 @@ line(0.945, "NODEX   /   NEW YORK POWER MARKETS", 9, green, weight="bold")
 line(0.899, "What was a summer of congestion worth?", 23, fontfamily="DejaVu Serif")
 line(
     0.85,
-    "Hudson Valley → NYC   ·   1 MW around the clock   ·   Spring auction, round 5",
+    "Hudson Valley → NYC   ·   1 MW around the clock   ·   Spring auctions, rounds 5 and 6",
     10,
     muted,
 )
@@ -44,7 +50,7 @@ line(
     "days are ranked separately, with the premium spread evenly across 184 delivery days.",
     linespacing=1.48,
 )
-line(0.637, "Six spring auctions", 14, weight="bold")
+line(0.637, "Six summers, round 5", 14, weight="bold")
 line(0.609, "US dollars per MW for May–October delivery", 9, muted)
 ax = fig.add_axes([0.14, 0.397, 0.74, 0.156], facecolor=fig.get_facecolor())
 years = [s["year"] for s in scored]
@@ -81,12 +87,12 @@ ax.tick_params(length=0, labelsize=9, pad=4)
 ax.legend(
     loc="lower left", bbox_to_anchor=(-0.01, 1.02), ncol=3, fontsize=8, frameon=False
 )
-line(0.342, "The decision", 14, weight="bold")
+line(0.342, "Would you follow the previous clearing price?", 14, weight="bold")
 line(
     0.308,
-    f"A limit equal to the last three summer payouts’ mean would have cleared once in six\n"
-    f"auctions, losing {usd(-sum(s['rule_pnl'] for s in scored))}. Buying every auction lost {usd(-sum(s['always_buy'] for s in scored))}. Passing earned $0.\n"
-    f"In 2026 the rule missed a {usd(scored[-1]['always_buy'])} gain. Its prospective summer 2027 limit is {usd(value_from_history(seasons))}.",
+    f"The prior round’s price missed the next clearing price by ${prior_print_error / 100:,.0f} on average (absolute error).\n"
+    f"Bidding that prior price in round 6 would have bought twice across six summers and lost\n"
+    f"{usd(-prior_print_loss)} before expenses. A trader who stayed flat earned $0.",
     linespacing=1.48,
 )
 line(0.218, "Method and limits", 12, weight="bold")

@@ -21,6 +21,9 @@ DATA = ROOT / "data"
 ROUND_IDS = dict(
     zip(range(2018, 2027), (3189, 3230, 3266, 3306, 3343, 3378, 3416, 3453, 3489))
 )
+ROUND_SIX_IDS = dict(
+    zip(range(2018, 2027), (3190, 3231, 3267, 3307, 3344, 3380, 3417, 3455, 3491))
+)
 SOURCE, SINK = "61758", "61761"
 PRICE_FIELDS = (
     "LBMP ($/MWHr)",
@@ -38,6 +41,7 @@ HOUR_FIELDS = (
 )
 AUCTION_FIELDS = (
     "year",
+    "round",
     "round_id",
     "posted",
     "source_usd",
@@ -89,13 +93,13 @@ def month_rows(raw: bytes, year: int, month: int):
                 raise ValueError(f"Unexpected timestamps in {member}")
 
 
-def report_rows(raw: bytes, year: int):
+def report_rows(raw: bytes, year: int, round_number: int):
     lines = raw.decode("utf-8-sig").splitlines()
     header = next(i for i, line in enumerate(lines) if line.startswith("Period ID,"))
     meta = [r[0] for r in csv.reader(lines[:header]) if r]
     required = {
         f"Spring {year}",
-        "Round 5 - Six Month TCCs",
+        f"Round {round_number} - Six Month TCCs",
         "Current Status - Finalized",
     }
     if not required.issubset(meta):
@@ -112,9 +116,9 @@ def report_rows(raw: bytes, year: int):
     return posted.isoformat(), rows
 
 
-def auction_row(year, rid, prices, awards):
-    posted, nodes = report_rows(prices, year)
-    posted_awards, lots = report_rows(awards, year)
+def auction_row(year, round_number, rid, prices, awards):
+    posted, nodes = report_rows(prices, year, round_number)
+    posted_awards, lots = report_rows(awards, year, round_number)
     locs = {r["PTID"]: cents(r["Nodal Price ($/TCC-Period Duration)"]) for r in nodes}
     path = locs[SINK] - locs[SOURCE]
     buys = [
@@ -133,6 +137,7 @@ def auction_row(year, rid, prices, awards):
     mw = sum(Decimal(r["TCCs Awarded"]) for r in buys)
     return (
         year,
+        round_number,
         rid,
         posted,
         f"{locs[SOURCE] / 100:.2f}",
@@ -189,14 +194,15 @@ def refresh(cache: Path, target: Path = DATA) -> None:
                     name = f"{year}{month:02}01damlbmp_zone_csv.zip"
                     raw = read(name, "https://mis.nyiso.com/public/csv/damlbmp/" + name)
                     hw.writerows(month_rows(raw, year, month))
-                reports = []
-                for kind in ("nodal_prices", "awards_summary"):
-                    url = (
-                        f"https://tcc.nyiso.com/tcc/public/view_{kind}_xls_view.do"
-                        f"?display=Y&format=csv&roundVersionId={rid}"
-                    )
-                    reports.append(read(f"{rid}-{kind}.csv", url))
-                aw.writerow(auction_row(year, rid, *reports))
+                for round_number, report_id in [(5, rid), (6, ROUND_SIX_IDS[year])]:
+                    reports = []
+                    for kind in ("nodal_prices", "awards_summary"):
+                        url = (
+                            f"https://tcc.nyiso.com/tcc/public/view_{kind}_xls_view.do"
+                            f"?display=Y&format=csv&roundVersionId={report_id}"
+                        )
+                        reports.append(read(f"{report_id}-{kind}.csv", url))
+                    aw.writerow(auction_row(year, round_number, report_id, *reports))
         with (stage / "sources.csv").open("w", newline="") as f:
             writer = csv.writer(f, lineterminator="\n")
             writer.writerow(("file", "sha256", "url"))
