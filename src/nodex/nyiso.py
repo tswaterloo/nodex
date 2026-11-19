@@ -155,12 +155,15 @@ def refresh(cache: Path, target: Path = DATA) -> None:
             with urlopen(url, timeout=45) as response:
                 raw = response.read()
             path.write_bytes(raw)
-        # The report server stamps each CSV download with its generation time.
+        # CSV exports can reorder equal-size awards and stamp each download.
         payload = raw
         if name.endswith(".csv"):
-            payload = b"".join(
-                line for line in raw.splitlines(keepends=True)
-                if not line.startswith(b"Report Created:,")
+            payload = b"\n".join(
+                sorted(
+                    line
+                    for line in raw.splitlines()
+                    if not line.startswith(b"Report Created:,")
+                )
             )
         sources.append((name, hashlib.sha256(payload).hexdigest(), url))
         return raw
