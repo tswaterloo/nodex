@@ -1,29 +1,28 @@
 PYTHON ?= python3
-BUILD_DIR := build
-START ?= 20260701
-END ?= 20260831
+export PYTHONPATH := src
 
-.PHONY: all build test bench serve fetch-nyiso clean
+.PHONY: all study serve refresh build test grid
+all: study test
 
-build:
-	cmake -S . -B $(BUILD_DIR) -DCMAKE_BUILD_TYPE=Release
-	cmake --build $(BUILD_DIR) -j
-
-test: build
-	PYTHONPATH=src $(PYTHON) -m unittest discover -s tests -v
-
-bench: build
-	./$(BUILD_DIR)/nodex_bench
-
-all: build test
-	PYTHONPATH=src $(PYTHON) -m nodex.run_pipeline
+study:
+	$(PYTHON) -m nodex.study
 
 serve:
-	$(PYTHON) -m http.server 8765 --directory docs
+	$(PYTHON) -m http.server 8765 --bind 127.0.0.1 --directory docs
 
-fetch-nyiso: build
-	PYTHONPATH=src $(PYTHON) -m nodex.iso_connector --fetch-range $(START) $(END) --out-dir artifacts
-	PYTHONPATH=src $(PYTHON) -m nodex.run_pipeline --nyiso-da artifacts/nyiso_live_damlbmp.csv --nyiso-rt artifacts/nyiso_live_rtlbmp.csv --nyiso-label $(START)..$(END)
+refresh:
+	$(PYTHON) -m nodex.nyiso
 
-clean:
-	rm -rf $(BUILD_DIR) artifacts/*.csv
+build:
+	cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+	cmake --build build -j
+
+test: build
+	$(PYTHON) -m unittest discover -s tests -v
+
+grid: build
+	$(PYTHON) -m nodex.grid_lab
+
+.PHONY: note
+note:
+	$(PYTHON) scripts/market_note.py

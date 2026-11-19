@@ -1,90 +1,78 @@
-# Nodex: Nodal Power Grid Congestion, N-1 FTR Pricing & Bellman BESS Engine
+# Nodex · What is a summer of New York congestion worth?
 
-A C++20 and Python quantitative power trading system calibrated to a 24-bus, 38-line, 32-generator transmission topology modeled after ERCOT (West renewable generation, North hub, Houston load pocket, and South coast). The platform includes physical DC optimal power flow (DC-OPF), N-1 transmission contingency pricing, endogenous market impact modeling, real-time battery storage co-optimization, desk power Greeks, and an interactive 5-tab trading cockpit ([`docs/index.html`](docs/index.html) / [`dashboard/index.html`](dashboard/index.html)).
+In March 2025, a 1 MW transmission congestion contract from Hudson Valley to New York City cleared at **$4,959.63**. Its May–October day-ahead congestion receipts totaled **$2,365.66**. A speculative buyer would have lost **$2,593.97** before expenses. A physical buyer who owed the zonal price difference could use that same contract to bring average daily cost on its ten most expensive days from **$237.12 to $72.97**.
 
-The system is validated across a 120-day zero-leakage walk-forward out-of-sample simulation and 1,488 hours of empirical Summer 2026 NYISO nodal market data.
+You have two auction rounds and one megawatt to buy. Set a limit using only prior summers, see where the first round clears, then decide whether to change your price. After delivery, inspect any hour from the raw zonal prices through the cash settlement.
 
----
+**[Download the standalone replay](docs/index.html?raw=true)** · **[Watch the 32-second demo](docs/auction-replay.mp4?raw=true)** · **[One-page research note](docs/market-note.pdf)** · **[Interview walkthrough](docs/walkthrough.md)**
 
-## System Design & Mathematical Formulation
+## Try the replay
 
-Power grid operations and electricity markets differ fundamentally from continuous equity or derivative markets due to transmission constraints, non-storable flow physics, and five-minute clearing auctions:
+Download the HTML file and open it in a browser. Everything needed for the replay is inside it. From a checkout, open `docs/index.html` or run `make serve` and visit [localhost:8765](http://localhost:8765).
 
-1. **Locational Marginal Pricing (LMP) via Convex Duality**
-   Every five minutes, system operators clear Security-Constrained Economic Dispatch (SCED). Locational Marginal Prices ($\text{LMP}_i$) are derived from the dual multipliers of the power balance and line flow constraints using the envelope theorem:
-   $$\text{LMP}_i = \frac{\partial z^*}{\partial d_i} = \lambda - \sum_{\ell=1}^L (\mu_\ell^+ - \mu_\ell^-)\,\text{PTDF}'_{\ell, i}$$
-   where $\lambda$ is the system energy price, $\mu_\ell^\pm$ are transmission shadow prices, and $\text{PTDF}_{\ell, i}$ is the power transfer distribution factor from bus $i$ to line $\ell$.
+1. Start with **2025** and leave the risk weight at zero. Submit the **$3,553.39** bid. Round 5 clears above you. Try using its published price as your next bid. Would you pay more simply because someone else did?
+2. Replay the summer as a physical buyer. Give the **ten costliest days 10% weight** and submit the model’s **$4,976.28** bid. It buys at $4,959.63. Compare the standalone loss with the physical book’s daily costs. The weight expresses a hypothetical buyer’s preference.
+3. Select **Highest payout day**, then **Audit one hour**. At 17:00 on July 25 the day-ahead zonal spread was **$194.54** and the hedge paid **$191.62**. Open the source month or download your full daily ledger.
 
-2. **N-1 Contingencies & Asymmetric Tail Risk**
-   Unplanned transmission line outages redistribute power across parallel paths based on Line Outage Distribution Factors ($\text{LODF}$), calculated via the Sherman-Morrison-Woodbury rank-1 formula. Naive historical mean-variance FTR allocations that price contracts using trailing Day-Ahead spreads fail to capture low-probability line trips, producing heavy negative skewness (`-6.53` skew, `-$27.5k` PnL, `-3.67` Sharpe). Structural N-1 Monte Carlo simulation paired with a Rockafellar-Uryasev Mean-CVaR95 linear program models these tail distributions directly, achieving `+7.14` positive skew (`+$7.28M` PnL, `2.77` Sharpe).
+[![Two-round bidding screen for Hudson Valley to New York City](docs/replay-preview.png)](docs/auction-replay.mp4?raw=true)
 
-3. **Endogenous Impact & Capacity Decay in Virtual Arbitrage**
-   Day-Ahead virtual transactions (INCs and DECs) shift dispatch points on binding transmission interfaces. Sizing orders independently across electrically adjacent nodes causes cross-bus self-competition, rapidly eroding trade margin. Nodex implements a sequential portfolio-aware SCED sizer with a regulatory safeguard under FERC 18 CFR § 1c.1, yielding `+$810.8k` (`+$7.77/MWh`). Out-of-sample sweeps identify optimal capacity at `15 MW/signal` (`+$1.60M`), decaying to `-$1.71M` at `42 MW/signal`.
+## Contract and evidence
 
-4. **BESS Co-Optimization & Tolling Valuation**
-   Battery energy storage systems operating under Real-Time Co-optimization (RTC+B) dispatch energy and ancillary services (Regulation Up and Responsive Reserves). Dispatch bids are determined causally via backward-induction Bellman dynamic programming on the marginal value of state of charge ($\partial V / \partial \text{SoC}$). Asset returns are evaluated net of a trailing market tolling lease at `$4.79/kW-month` (`$15,951/day`), delivering `+$2.43M` net alpha (`3.12` Sharpe, `24.2%` win rate, `+5.33` skew) and capturing `63.1%` of an ex-post perfect-information oracle ($4.34M gross margin).
+The path is HUD VL (PTID 61758) to N.Y.C. (61761). NYISO reported buy awards on it in each of the nine Spring Centralized TCC Auctions studied. Rounds 5 and 6 offer six-month contracts with May 1–October 31 delivery. Each summer contains 4,416 one-hour intervals. The sample includes 39,744 matched hours from 2018–2026. Path selection used award coverage across the historical sample. The exercise is retrospective.
 
----
+- **Entry.** Read the market clearing price in dollars per MW for the whole season from the finalized awards report. Reconcile it against sink minus source auction nodal prices to within one cent. A hypothetical incremental bid clears at the market price only if its limit exceeds that price. Real allocations depend on simultaneous feasibility, competing orders and credit.
+- **Delivery.** NYISO’s published marginal congestion field enters its day-ahead locational price with a minus sign. For one MW over one hour the receipt in dollars equals the Hudson Valley field minus the NYC field. Sum signed receipts for every delivery hour. The physical spread also contains marginal losses.
+- **Evidence.** The checked-in inputs include six published price fields per hour in integer cents/MWh and 18 round records in dollars. The manifest lists 90 source URLs and SHA-256 hashes. ZIP hashes cover the raw bytes. For CSV hashes we remove the download-time footer, sort the remaining lines (keeping duplicates), and join with line feeds. The server can vary the order of equal-size awards. The importer checks PTIDs, duplicate and missing hours, contract dates and the hourly price decomposition. [Hourly archive example](https://mis.nyiso.com/public/csv/damlbmp/20250701damlbmp_zone_csv.zip) · [2025 auction](https://tcc.nyiso.com/tcc/public/view_nodal_prices.do?display=Y&internal=true&roundVersionId=3453&format=html) · [Source manifest](data/sources.csv)
 
-## C++20 Benchmarks (`arm64` Apple Silicon, 8 Threads)
+## Would a simple bid have worked?
 
-Measured from [`artifacts/latest_results.json`](artifacts/latest_results.json):
+The table describes round 5. The first three summers supply history. Before each subsequent auction, the rule bids the mean gross receipt of the three previous complete summers. All dollars below are for one MW for one summer. No fee, financing, collateral or settlement adjustment is included.
 
-| Kernel / Workload | Measured Latency | Throughput | Speedup vs Baseline |
-| :--- | :--- | :--- | :--- |
-| **SCED Uncongested Fast Path** (`cuts=0`, 24 buses) | `1,202 ns` (`1.20 µs`) | `831,918 clears/sec` | — |
-| **SCED N-1 Congested** (`cuts=5`, 24 buses, 38 lines) | `9,434 ns` (`9.43 µs`) | `105,999 clears/sec` | **`245.2x` faster** than Python `SciPy HiGHS` (`2.31 ms`) |
-| **100,000-Scenario N-1 FTR Monte Carlo** (8 threads) | `475.3 ms` | `210,410 scenarios/sec` | Deterministic (`0.0` diff vs 1-thread) |
-| **BESS Stochastic Bellman DP** (`24×4×181×81×5`) | `63.1 ms` | Full daily surface | Re-calibrated weekly online |
+| Summer | Maximum bid | Market price | Actual gross congestion receipts¹ | Decision | Gross trading P&L |
+|---|---:|---:|---:|---|---:|
+| 2021 | $6,722.22 | $6,270.72 | $5,481.13 | Buy | −$789.59 |
+| 2022 | $5,851.78 | $7,772.19 | $6,348.95 | Pass | $0 |
+| 2023 | $5,228.42 | $7,574.26 | $1,563.49 | Pass | $0 |
+| 2024 | $4,464.52 | $4,857.60 | $2,747.72 | Pass | $0 |
+| 2025 | $3,553.39 | $4,959.63 | $2,365.66 | Pass | $0 |
+| 2026 | $2,225.62 | $2,852.15 | $3,647.25 | Pass | $0 |
 
----
+¹ Reconstructed from published zonal day-ahead prices. An account-level invoice can include adjustments.
 
-## 120-Day (2,880-Hour) Out-of-Sample Performance
+Across six decisions, buying every auction lost **$12,132.35**, the three-summer rule lost **$789.59**, and passing every time earned **$0**. The rule’s mean absolute valuation error was **$1,621.56** per MW-season. Using the last summer alone gave **$1,687.85** and using the auction price gave **$2,287.09**. The auction price is available after bidding and serves as a benchmark. Six auctions and one modeled fill provide little evidence of a forecasting advantage.
 
-Days `0..59` (`1,440` hours) are used strictly for initial model calibration. All strategies execute causally with zero look-ahead across out-of-sample Days `60..179`:
+## Can you price the next auction better than the contract?
 
-| Portfolio Sleeve / Benchmark | 120d OOS PnL | Ann. Sharpe | Sortino | Max Drawdown | Win Rate | Characteristics |
-| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Combined Desk Book (Net of Toll)** | **`$10,517,433.43`** | **`3.33`** | `48.74` | `$660,550.21` | `38.3%` | Convex tail profile (`+5.37` skew, PF `7.59`, Calmar `33.44`) |
-| **FTR N-1 Structural (`Mean-CVaR95`)** | **`$7,281,576.28`** | **`2.77`** | `34.68` | `$650,735.98` | `40.0%` | Positive skew `+7.14`, active across all 4 auctions |
-| *Benchmark: FTR Naive DA Mean-Var* | `-$27,473.92` | `-3.67` | `-3.24` | `$29,042.40` | `20.8%` | Negative skew `-6.53` from shorting N-1 contingency paths |
-| **Endogenous DART Virtuals** | **`$810,760.04`** | **`1.00`** | `0.72` | `$935,898.01` | `66.7%` | `+$7.77/MWh` net edge; capacity peaks at `15 MW/signal` |
-| **Bellman BESS (`Net of $4.79/kW-mo Toll`)** | **`$2,425,097.11`** | **`3.12`** | `108.17` | `$111,791.07` | `24.2%` | Pure option alpha above toll; PF `12.89`, skew `+5.33` |
-| *Bellman BESS (Gross Asset Margin)* | `$4,339,236.29` | `5.59` | `7.82` | `$0.00` | `100.0%` | **`63.1%` of Ex-Post Oracle** (`$6,872,359`); `45.7%` AS share |
-| *Benchmark: Det. Forecast LP (Net / Gross)* | `$1,725,532` / `$3,639,671` | `2.04` / `4.29` | `15.35` | `$1,012,097` | `10.0%` | Ignores real-time volatility and AS co-optimization |
-| *Benchmark: Threshold Heuristic (Gross)* | `$60,037.08` | `8.23` | `11.52` | `$0.00` | `42.5%` | Static dispatch levels miss transmission price spikes |
+Imagine sitting out round 5 and entering round 6 with a fresh 1 MW ticket. The two rounds cover the same path, volume and delivery dates. In this replay you see the published round 5 result before the second decision. For each of the six scored summers, the first report is dated one week before the second. The reconstruction uses reported publication dates and round order. It does not contain participant orders or individual submission timestamps.
 
-### Risk Management, Tolling Valuation & NYISO Validation
+| Pre-bid estimate | Mean absolute error vs round 6 price | Mean absolute error vs summer receipts |
+|---|---:|---:|
+| Last three summer receipts | $952.90 | $1,621.56 |
+| This spring’s round 5 price | $303.30 | $2,287.09 |
 
-- **Power Greeks ([`src/nodex/risk_greeks.py`](src/nodex/risk_greeks.py))**: Gas marginal heat-rate delta `+$1,749/hr` per `+$1/MMBtu`; system load delta `+$409/hr` per `+100 MW`; physical **load gamma `+$505.65/hr` per `(+100 MW)²`**; West wind basis vega `+$1,055/hr` per `+10% CF`. Dynamic regression against front-month Henry Hub futures produces a `0.0%` reduction in daily PnL variance, demonstrating that nodal portfolio risk is driven by discrete N-1 transmission jumps rather than continuous gas price drift.
-- **BESS Duration Structuring ([`src/nodex/strategies/bess_tolling.py`](src/nodex/strategies/bess_tolling.py))**: Break-even lease rates scale from **`$9.03/kW-mo`** (`1h / 100 MWh`, `$109.8/kWh-yr` marginal) to **`$13.38/kW-mo`** (`2h / 200 MWh`, `$52.9/kWh-yr`) and **`$16.76/kW-mo`** (`4h / 400 MWh`, `$20.6/kWh-yr`), reflecting diminishing marginal storage value per unit duration.
-- **NYISO Empirical Validation ([`src/nodex/iso_connector.py`](src/nodex/iso_connector.py))**: Tested on 1,488 hours of historical NYISO zonal data (July 1 to August 31, 2026). Real-Time congestion into NYC averaged `$8.53/MWh` (2.0x Day-Ahead `$4.27/MWh`), widening the WEST to NYC spread from `$11.46/MWh` DA to `$15.68/MWh` RT. A causal 50 MW BESS in Zone J achieved **`+$72,514.92` (`6.36` Sharpe)**, while naive trailing-mean virtual arbitrage lost **`-$37,852.15` (`-2.61` Sharpe)** during real-time summer price spikes.
+Bidding the earlier clearing price in round 6 would have bought in 2022 and 2024. Those purchases lost **$162.70** and **$1,835.74**, respectively. Waiting and passing earned $0. This comparison covers six delivery seasons. Both rounds share the same summer outcome. [2024 round 6 awards](https://tcc.nyiso.com/tcc/public/view_awards_summary.do?display=Y&internal=true&roundVersionId=3417&format=html)
 
----
+**A prospective check.** Carry the same rule into spring 2027. The 2024–26 receipts imply a **$2,920.21** limit for this path and delivery term, conditional on the same product being offered. The 2027 price and payout remain open. This is a paper forecast.
 
-## Documentation & Repository Structure
+## Reproduce
 
-- **Technical Reference & Interview Guide:** [`docs/TRADER_MASTERCLASS_GUIDE.md`](docs/TRADER_MASTERCLASS_GUIDE.md) (DC-OPF derivation, LP duals, trading mechanics, and codebase map)
-- **Resume Bullets & Outreach Templates:** [`docs/resume_and_cold_email_kit.md`](docs/resume_and_cold_email_kit.md)
-- **Interactive UI:** Open [`docs/index.html`](docs/index.html) locally or run `make serve` for the browser cockpit (`http://localhost:8765`).
+From the repository root, Python 3.10+ and Make are sufficient for the historical replay. No credentials, network access or compiled extensions are needed.
 
-```bash
-# Build C++20 shared library and execute verification test suite (13 tests)
-make test
-
-# Execute full pipeline: benchmarks, simulation, backtest, and HTML dashboard export
-make all
-
-# Start local HTTP server on port 8765
-make serve
-
-# Fetch historical NYISO monthly archives and update empirical backtest
-make fetch-nyiso START=20260701 END=20260831
+```sh
+make study              # print the ledger and rebuild the standalone HTML
+make refresh            # optional download from NYISO, cached under build/nyiso
+make study              # rerun after a refresh
 ```
 
-### Verification Suite (`tests/`, 13/13 passing)
-- [`tests/test_physics_invariants.py`](tests/test_physics_invariants.py): Kirchhoff Current Law, slack-bus invariance (`<1e-10`), Woodbury N-1 LODFs (`<1e-10`).
-- [`tests/test_sced_duality.py`](tests/test_sced_duality.py): 50 stressed grid configurations (`<1e-6` LMP parity vs HiGHS) and envelope theorem gradient checks.
-- [`tests/test_bess_bellman.py`](tests/test_bess_bellman.py): State of charge monotonicity, curtailment headroom sensitivity (`dV/dE < -5 $/MWh` at `-$15/MWh`), operational bounds, and oracle parity bounds.
-- [`tests/test_walkforward_no_leakage.py`](tests/test_walkforward_no_leakage.py): Causal data verification; modifying future intervals produces identical past performance. Thread determinism verification.
-- [`tests/test_risk_and_tolling.py`](tests/test_risk_and_tolling.py): Positive load gamma validation, duration tolling monotonicity, and NYISO 5-minute data aggregation.
+For the **optional physical grid lab**, install CMake 3.16+, a C++20 compiler and the scientific Python dependencies. The lab fixes load and generator offers on a synthetic 24-bus network and trips one line. The example path’s price difference rises from $54.43 to $72.90/MWh. The grid illustrates a mechanism. Historical NYISO prices and auction results supply all inputs to the valuation.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+make test grid
+```
+
+The grid tests compare native dispatch, line flows and locational prices with SciPy HiGHS across 50 stressed states. Research tests cover settlement direction, auction units, date cutoffs, incomplete data and benchmark decisions. [Study code](src/nodex/study.py) · [Data importer](src/nodex/nyiso.py) · [Grid verification](tests/test_sced_duality.py)
+
+To regenerate the one-page PDF, install Matplotlib 3.8+ and run `make note`. To check the replay in Chromium, install Playwright (`python -m pip install playwright` and `python -m playwright install chromium`) and run `python scripts/check_demo.py`. With FFmpeg installed, `python scripts/record_demo.py` captures the captioned walkthrough from the same offline HTML.
